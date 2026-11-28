@@ -37,19 +37,29 @@ function anioCercano(dia, mes, hoy) {
 }
 
 /* ---------- nombres de las hojas ---------- */
-/** "7 al 13-11-26" / "31-10 AL 6-11-26" → {inicio, fin}, o null si no es una hoja de horas. */
-function leerHoras(nombre) {
-  const m = String(nombre).trim().match(/^(\d{1,2})(?:[-.\/](\d{1,2}))?\s+al\s+(\d{1,2})[-.\/](\d{1,2})[-.\/](\d{2}|\d{4})$/i);
+/** Pasa el nombre a minúsculas y saca los espacios de más ("29 al 4 -9-26" → "29 al 4-9-26", "DEL 18 AL 24-10-25" → "18 al 24-10-25"). */
+function limpiar(nombre) {
+  return String(nombre).toLowerCase().replace(/\s+/g, " ").replace(/\s*([-.\/_])\s*/g, "$1").replace(/^del /, "").trim();
+}
+function anio(txt) { return Number(txt) < 100 ? 2000 + Number(txt) : Number(txt); }
+/**
+ * Hoja de horas, como sea que la escriba Belén: "7 al 13-11-26", "31-10 AL 6-11-26", "21 AL 27-11-2026",
+ * "3-10-26 al 9-10", "26-9 al 2-10", "29 al 4 -9-26" → {inicio, fin} (sábado a viernes), o null si no es una hoja de horas.
+ */
+function leerHoras(nombre, hoy) {
+  const m = limpiar(nombre).match(/^(\d{1,2})(?:[-.\/_](\d{1,2}))?(?:[-.\/_](\d{2}|\d{4}))?\s*al\s*(\d{1,2})[-.\/_](\d{1,2})(?:[-.\/_](\d{2}|\d{4}))?$/);
   if (!m) return null;
-  const y = Number(m[5]) < 100 ? 2000 + Number(m[5]) : Number(m[5]);
-  const fin = new Date(y, Number(m[4]) - 1, Number(m[3])), inicio = mas(fin, -6);
+  const y = m[6] || m[3];
+  const fin = y ? new Date(anio(y), Number(m[5]) - 1, Number(m[4])) : anioCercano(Number(m[4]), Number(m[5]), soloFecha(hoy || new Date()));
+  const inicio = mas(fin, -6);
   if (inicio.getDate() !== Number(m[1])) return null;
   return { inicio: inicio, fin: fin };
 }
-/** "detalle 14-11" → fecha de pago, o null. */
+/** Hoja de detalle: "detalle 14-11", "DETALLE 7-11", "detalle 29-08-26", "detalle 23-05-2026" → fecha de pago, o null. */
 function leerDetalle(nombre, hoy) {
-  const m = String(nombre).trim().match(/^detalle\s+(\d{1,2})[-.\/](\d{1,2})$/i);
-  return m ? anioCercano(Number(m[1]), Number(m[2]), hoy) : null;
+  const m = limpiar(nombre).match(/^detalle\s*(\d{1,2})[-.\/_](\d{1,2})(?:[-.\/_](\d{2}|\d{4}))?$/);
+  if (!m) return null;
+  return m[3] ? new Date(anio(m[3]), Number(m[2]) - 1, Number(m[1])) : anioCercano(Number(m[1]), Number(m[2]), soloFecha(hoy || new Date()));
 }
 function nombreHoras(inicio) {
   const fin = mas(inicio, 6), yy = String(fin.getFullYear()).slice(-2);
@@ -60,10 +70,11 @@ function nombreHoras(inicio) {
 function nombreDetalle(pago) { return "detalle " + pago.getDate() + "-" + (pago.getMonth() + 1); }
 
 /* ---------- buscar hojas ---------- */
-function hojasHoras(ss) { return ss.getSheets().map(h => ({ hoja: h, f: leerHoras(h.getName()) })).filter(x => x.f); }
+function hojasHoras(ss, hoy) { return ss.getSheets().map(h => ({ hoja: h, f: leerHoras(h.getName(), hoy) })).filter(x => x.f); }
 function hojasDetalle(ss, hoy) { return ss.getSheets().map(h => ({ hoja: h, f: leerDetalle(h.getName(), hoy) })).filter(x => x.f); }
-function buscarHoras(ss, inicio) { const x = hojasHoras(ss).filter(x => igual(x.f.inicio, inicio))[0]; return x ? x.hoja : null; }
-function buscarDetalle(ss, pago, hoy) { const x = hojasDetalle(ss, hoy).filter(x => igual(x.f, pago))[0]; return x ? x.hoja : null; }
+// si hay dos hojas de la misma semana, gana la de más a la derecha (la última que se hizo)
+function buscarHoras(ss, inicio) { const x = hojasHoras(ss).filter(x => igual(x.f.inicio, inicio)).pop(); return x ? x.hoja : null; }
+function buscarDetalle(ss, pago, hoy) { const x = hojasDetalle(ss, hoy).filter(x => igual(x.f, pago)).pop(); return x ? x.hoja : null; }
 
 /* ---------- el botón ---------- */
 function nuevaSemana() {
@@ -73,7 +84,7 @@ function nuevaSemana() {
 
   let horas = buscarHoras(ss, inicio);
   if (!horas) {
-    const ultima = hojasHoras(ss).filter(x => x.f.inicio < inicio).sort((a, b) => b.f.inicio - a.f.inicio)[0];
+    const ultima = hojasHoras(ss, hoy).filter(x => x.f.inicio < inicio).sort((a, b) => b.f.inicio - a.f.inicio)[0];
     if (!ultima) throw new Error("No encontré ninguna hoja de horas anterior para copiar.");
     horas = ultima.hoja.copyTo(ss).setName(nombreHoras(inicio));
     horas.getRange("B1").setValue(inicio.getDate() + " AL " + fin.getDate() + "/" + (fin.getMonth() + 1) + "/" + fin.getFullYear());
@@ -110,11 +121,22 @@ function apuntarMensajes() {
   const ss = SpreadsheetApp.getActive(), hoy = soloFecha(new Date());
   const pago = sabadoDe(hoy), inicio = mas(pago, -7);
   const detalle = buscarDetalle(ss, pago, hoy), horas = buscarHoras(ss, inicio), msj = ss.getSheetByName("MENSAJES");
-  if (!detalle || !horas || !msj) return null;
+  if (!msj) return null;
+  try { listas(ss, msj, hoy); } catch (e) {}
+  if (!detalle || !horas) return null;
   if (msj.getRange("B1").getDisplayValue() !== detalle.getName()) msj.getRange("B1").setValue(detalle.getName());
   if (msj.getRange("B2").getDisplayValue() !== horas.getName()) msj.getRange("B2").setValue(horas.getName());
   conectarHoras(horas, inicio);
   return { detalle: detalle.getName(), horas: horas.getName() };
+}
+
+/** B1 y B2 de MENSAJES con una lista para elegir las últimas hojas de detalle y de horas (así no hay que escribir el nombre). */
+function listas(ss, msj, hoy) {
+  const nombres = xs => xs.sort((a, b) => (b.f.inicio || b.f) - (a.f.inicio || a.f)).slice(0, 12).map(x => x.hoja.getName());
+  const lista = ns => SpreadsheetApp.newDataValidation().requireValueInList(ns, true).setAllowInvalid(true).build();
+  const d = nombres(hojasDetalle(ss, hoy)), h = nombres(hojasHoras(ss, hoy));
+  if (d.length) msj.getRange("B1").setDataValidation(lista(d));
+  if (h.length) msj.getRange("B2").setDataValidation(lista(h));
 }
 
 /** Columna L "HS según la app": trae las horas de cada socio desde la app de horarios (hoja PARA PROPORCIONALES). */

@@ -60,6 +60,24 @@ if (P) {
   prueba("lee los nombres de Belén", () => { igual(f(P.leerHoras("7 al 13-11-26").inicio), "2026-11-7"); igual(f(P.leerHoras("31-10 AL 6-11-26").inicio), "2026-10-31"); igual(P.leerHoras("EXTRA FER. 9.11.26"), null); });
   prueba("arma los nombres como ella", () => { igual(P.nombreHoras(d(2026, 11, 21)), "21 al 27-11-26"); igual(P.nombreHoras(d(2026, 11, 28)), "28-11 al 4-12-26"); igual(P.nombreDetalle(d(2026, 11, 28)), "detalle 28-11"); });
   prueba("la semana va de sábado a viernes", () => { igual(f(P.sabadoDe(d(2026, 11, 17))), "2026-11-14"); igual(f(P.sabadoDe(d(2026, 11, 21))), "2026-11-21"); igual(f(P.sabadoDe(d(2026, 11, 20))), "2026-11-14"); });
+  const hoy = d(2026, 11, 28);
+  prueba("entiende los nombres con mayúsculas, año o espacios de más", () => {
+    igual(f(P.leerHoras("21 AL 27-11-2026", hoy).inicio), "2026-11-21");
+    igual(f(P.leerHoras("3-10-26 al 9-10", hoy).inicio), "2026-10-3");
+    igual(f(P.leerHoras("26-9 al 2-10", hoy).inicio), "2026-9-26");
+    igual(f(P.leerHoras("29 al 4 -9-26", hoy).inicio), "2026-8-29");
+    igual(f(P.leerHoras("DEL 18 AL 24-10-25", hoy).inicio), "2025-10-18");
+    igual(f(P.leerHoras("10-10 AL 16-10-26", hoy).inicio), "2026-10-10");
+    igual(f(P.leerDetalle("detalle 29-08-26", hoy)), "2026-8-29");
+    igual(f(P.leerDetalle("DETALLE 7-11", hoy)), "2026-11-7");
+    igual(f(P.leerDetalle("detalle 23-05-2026", hoy)), "2026-5-23");
+    igual(f(P.leerDetalle("detalle 28-11", hoy)), "2026-11-28");
+  });
+  prueba("no confunde las hojas de extras con semanas", () => {
+    ["EXTRA 9 Y 10-7-26", "Extra 23-11-26", "EXTRAS 02 Y 03-04", "MENSAJES", "EXTRA FER. 24-11", "10 al 25-01-26"].forEach(n => {
+      igual(P.leerHoras(n, hoy), null, n); igual(P.leerDetalle(n, hoy), null, n);
+    });
+  });
   prueba("detalle de enero queda en el año que viene", () => igual(f(P.leerDetalle("detalle 2-1", d(2026, 12, 28))), "2027-1-2"));
 }
 
