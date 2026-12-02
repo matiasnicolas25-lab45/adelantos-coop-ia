@@ -70,6 +70,40 @@ if (H) {
   });
 }
 
+console.log("Avisos al celular");
+let AV;
+prueba("el programa no tiene errores de escritura", () => {
+  AV = new Function("Utilities", fs.readFileSync(path.join(raiz, "apps/avisos/Codigo.gs"), "utf8") + ";return {queAvisar, idAvisos, leerConfigAv};")(Utilities);
+});
+if (AV) {
+  const cfg = { salidaHoras: 9, pausaMin: 30 }, t = h => new Date(h + ":00-03:00");
+  const fila = (o) => Object.assign({ fila: 10, fecha: "2026-12-02", nombre: "Romina", entrada: "09:00", salida: "", pausas: "" }, o);
+  prueba("el código de cada persona es igual en la app y en los avisos", () => {
+    const s = fs.readFileSync(path.join(raiz, "apps/horarios-google/Index.html"), "utf8");
+    const f = new Function(s.match(/function idAvisos\(n\) \{[\s\S]*?\n\}/)[0] + ";return idAvisos;")();
+    ["Matías", "Ana Julia", "Belén", "Mónica", "Yasmila"].forEach(n => igual(f(n), AV.idAvisos(n), n));
+    igual(AV.idAvisos("Ana Julia"), "lc-ana-julia"); igual(AV.idAvisos("Matías"), "lc-matias");
+  });
+  prueba("8 h adentro: no avisa", () => igual(AV.queAvisar([fila()], t("2026-12-02T17:00"), cfg, {}).length, 0));
+  prueba("9 h adentro: avisa una vez que marque la salida", () => {
+    const a = AV.queAvisar([fila()], t("2026-12-02T18:05"), cfg, {}); igual(a.length, 1); igual(a[0].clave, "av:10:largo"); si(/9 h adentro/.test(a[0].texto));
+    igual(AV.queAvisar([fila()], t("2026-12-02T18:30"), cfg, { "av:10:largo": "1" }).length, 0, "no repite");
+  });
+  prueba("turno cerrado: no avisa nada", () => igual(AV.queAvisar([fila({ salida: "16:00" })], t("2026-12-02T20:00"), cfg, {}).length, 0));
+  prueba("pausa abierta hace 20 min: no avisa; hace 35: avisa", () => {
+    igual(AV.queAvisar([fila({ pausas: "11:40-" })], t("2026-12-02T12:00"), cfg, {}).length, 0);
+    const a = AV.queAvisar([fila({ pausas: "11:40-" })], t("2026-12-02T12:15"), cfg, {}); igual(a.length, 1); igual(a[0].clave, "av:10:pausa:1140");
+  });
+  prueba("pausa cerrada: no avisa", () => igual(AV.queAvisar([fila({ pausas: "11:40-11:50" })], t("2026-12-02T13:00"), cfg, {}).length, 0));
+  prueba("salida olvidada de ayer: avisa olvido (y nada más)", () => {
+    const a = AV.queAvisar([fila({ fecha: "2026-12-01" })], t("2026-12-02T10:00"), cfg, {}); igual(a.length, 1); igual(a[0].clave, "av:10:olvido");
+  });
+  prueba("turno de noche (entra 17, son las 01): no es olvido ni lleva 9 h", () => igual(AV.queAvisar([fila({ entrada: "17:00" })], t("2026-12-03T01:00"), cfg, {}).length, 0));
+  prueba("lee CONFIG y usa 9 h / 30 min si está vacío", () => {
+    const c = AV.leerConfigAv([["Avisar salida después de (horas)", "10"], ["Avisar pausa después de (minutos)", ""]]); igual(c.salidaHoras, 10); igual(c.pausaMin, 30);
+  });
+}
+
 console.log("Proporcionales (botón Nueva semana)");
 let P;
 prueba("el programa no tiene errores de escritura", () => { P = new Function(fs.readFileSync(path.join(raiz, "apps/proporcionales/Codigo.gs"), "utf8") + ";return {leerHoras, leerDetalle, nombreHoras, nombreDetalle, sabadoDe};")(); });

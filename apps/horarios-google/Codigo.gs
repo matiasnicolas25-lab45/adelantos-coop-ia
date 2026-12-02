@@ -845,6 +845,29 @@ function desde(a) { var f = a.fecha.split("-").map(Number), h = a.entrada.split(
 function olvidada(a) { return !!a && (estado.olvidos || []).some(function (n) { return estado.abiertos[n] === a; }); }
 function lleva(a) { var m = Math.max(0, Math.floor((Date.now() - desde(a).getTime()) / 60000)); return m < 60 ? m + " min" : Math.floor(m / 60) + " h " + (m % 60) + " min"; }
 function diaTxt(f) { var d = new Date(f + "T12:00:00"); return ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"][d.getDay()] + " " + f.slice(8) + "/" + f.slice(5, 7); }
+/* ---------- avisos al celular ---------- */
+/* El mismo código que usa el programa de avisos para encontrar a cada persona: "lc-" + nombre sin tildes. */
+function idAvisos(n) {
+  var A = "áàäâéèëêíìïîóòöôúùüûñ", B = "aaaaeeeeiiiioooouuuun", t = n.toLowerCase(), out = "";
+  for (var i = 0; i < t.length; i++) { var k = A.indexOf(t[i]); out += k >= 0 ? B[k] : t[i]; }
+  return "lc-" + out.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+function activarAvisosCelu(n, listo) {
+  var w = null, fin = false;
+  function terminar(ok, t) { if (!fin) { fin = true; listo(ok, t); } }
+  try { w = window.parent && window.parent.OneSignalDeferred ? window.parent : window.top && window.top.OneSignalDeferred ? window.top : null; } catch (e) { w = null; }
+  if (!w) return terminar(false, "Los avisos se activan desde la app de la página: lacaleta.ycr.com.ar/app.");
+  setTimeout(function () { terminar(false, "No se pudieron activar los avisos. Probá de nuevo en un rato."); }, 20000);
+  w.OneSignalDeferred.push(function (OS) {
+    if (OS.Notifications && OS.Notifications.isPushSupported && !OS.Notifications.isPushSupported()) {
+      return terminar(false, "Este celular no acepta avisos así. En iPhone: tocá Compartir → Agregar a inicio, abrí la app desde ese ícono y probá de nuevo.");
+    }
+    Promise.resolve(OS.login(idAvisos(n))).then(function () { return OS.Notifications.requestPermission(); }).then(function () {
+      if (OS.Notifications.permission) terminar(true, "¡Listo! Los avisos quedaron activados en este celular.");
+      else terminar(false, "El celular no dio permiso para los avisos. Buscá La Caleta en Ajustes → Notificaciones y permitilas.");
+    }, function (e) { terminar(false, "No se pudieron activar los avisos: " + ((e && e.message) || e)); });
+  });
+}
 function vibrar() { try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) {} }
 
 function tick() {
@@ -1076,8 +1099,17 @@ function abrir(n) {
   };
 
   var cerrarB = el("button", { type: "button", className: "close", textContent: "Cerrar" }); cerrarB.onclick = cerrar;
+  // Avisos al celular (OneSignal, instalado en la página de La Caleta): se anota este celular con el nombre de la persona.
+  var verAvisos = el("button", { type: "button", textContent: "🔔 Activar avisos en este celular" });
+  verAvisos.onclick = function () {
+    if (!pinOk()) return;
+    verAvisos.disabled = true; mostrar("Activando avisos…", false);
+    google.script.run.withSuccessHandler(function () {
+      activarAvisosCelu(n, function (ok, texto) { mostrar(texto, !ok); verAvisos.disabled = false; if (ok) verAvisos.textContent = "🔔 Avisos activados ✓"; });
+    }).withFailureHandler(function (err) { verAvisos.disabled = false; mostrar(err.message, true); }).misHoras(n, pin);
+  };
   box.append(el("h3", { textContent: n }), hint, dots, teclas, acciones, msg,
-    el("div", { className: "consultas" }, el("h2", { textContent: "Consultar (no marca nada)" }), el("div", { className: "two" }, verHoras, verAdel), verRet), zona, cerrarB);
+    el("div", { className: "consultas" }, el("h2", { textContent: "Consultar (no marca nada)" }), el("div", { className: "two" }, verHoras, verAdel), verRet, verAvisos), zona, cerrarB);
   $("sheet").hidden = false;
 }
 

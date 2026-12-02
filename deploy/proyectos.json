@@ -23,5 +23,11 @@
     "scriptId": "154DAVoiruC08MRvGf8IpJcJovbzVI1MzMq0mA4g6VfMDZ76DBZ8p518u",
     "parentId": "1zvvw5Nfr1jyOYcvaqT1MgBnWlBmb8r3eaTL865E5ddE",
     "deploymentId": ""
+  },
+  "avisos": {
+    "codigo": "apps/avisos/Codigo.gs",
+    "scriptId": "",
+    "parentId": "1xzxVI1RdvovdZLKhxGl-mNRSmlAm67fOvDPQGQgweu4",
+    "deploymentId": ""
   }
 }

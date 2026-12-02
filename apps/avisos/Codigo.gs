@@ -1,0 +1,122 @@
+/**
+ * La Caleta · Avisos al celular (OneSignal).
+ *
+ * Programa aparte de la app de horarios, para que la app de marcar no dependa de él.
+ * Cada 10 minutos mira la hoja MARCAS de "Horarios La Caleta" y le manda una notificación a la persona:
+ *   - si lleva muchas horas adentro sin marcar la salida (CONFIG "Avisar salida después de (horas)", 9 si está vacío),
+ *   - si tiene una pausa abierta hace rato (CONFIG "Avisar pausa después de (minutos)", 30 si está vacío),
+ *   - si quedó una salida olvidada de un día anterior.
+ * Cada aviso sale una sola vez por turno (o por pausa).
+ *
+ * Instalar (una sola vez):
+ *   1. Configuración del proyecto (engranaje) → Propiedades de la secuencia de comandos → Agregar:
+ *      ONESIGNAL_KEY = la "REST API Key" de OneSignal (Settings → Keys & IDs). Nunca se pega en otro lado.
+ *   2. Arriba elegir la función activarAvisosCelular → Ejecutar → dar permiso.
+ * Cada persona activa los avisos en su celular con el botón "🔔 Activar avisos en este celular" de la app.
+ */
+
+const ONESIGNAL_APP = "f1b2419d-b18e-4012-b545-1a452a29bbb3";
+const HORARIOS_ID = "1xzxVI1RdvovdZLKhxGl-mNRSmlAm67fOvDPQGQgweu4";
+const ZONA_AV = "America/Argentina/Buenos_Aires";
+const HORA_CORTE_AV = 6;            // igual que en la app: una entrada de un día anterior abierta después de las 6 es un olvido
+const LINK_APP = "https://lacaleta.ycr.com.ar/app";
+
+/** Correr una vez: deja el reloj cada 10 minutos, completa CONFIG y manda una prueba al registro. */
+function activarAvisosCelular() {
+  if (!PropertiesService.getScriptProperties().getProperty("ONESIGNAL_KEY")) throw new Error("Falta ONESIGNAL_KEY en Propiedades de la secuencia de comandos.");
+  const cfg = SpreadsheetApp.openById(HORARIOS_ID).getSheetByName("CONFIG");
+  const v = cfg.getRange("A1:A30").getDisplayValues().map(r => r[0]);
+  const poner = (txt, val) => { if (v.indexOf(txt) < 0) { const f = cfg.getLastRow() + 1; cfg.getRange(f, 1, 1, 2).setValues([[txt, val]]); v.push(txt); } };
+  poner("Avisar salida después de (horas)", 9);
+  poner("Avisar pausa después de (minutos)", 30);
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === "avisosCelular").forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger("avisosCelular").timeBased().everyMinutes(10).create();
+  avisosCelular();
+  return "Avisos activados: cada 10 minutos.";
+}
+
+/** Lo corre el reloj cada 10 minutos. */
+function avisosCelular() {
+  const libro = SpreadsheetApp.openById(HORARIOS_ID);
+  const cfg = leerConfigAv(libro.getSheetByName("CONFIG").getRange("A1:B30").getDisplayValues());
+  const hoja = libro.getSheetByName("MARCAS"), ultima = hoja.getLastRow();
+  if (ultima < 2) return;
+  const desde = Math.max(2, ultima - 599);
+  const filas = hoja.getRange(desde, 1, ultima - desde + 1, 13).getDisplayValues().map((r, i) => ({ fila: desde + i, fecha: r[0], nombre: r[1], entrada: r[2], salida: r[3], pausas: r[12] }));
+  const props = PropertiesService.getScriptProperties(), ya = props.getProperties();
+  const avisos = queAvisar(filas, new Date(), cfg, ya);
+  avisos.forEach(a => {
+    try { mandarPush(a.nombre, a.titulo, a.texto); } catch (e) { console.log("No salió el aviso a " + a.nombre + ": " + e.message); }
+    props.setProperty(a.clave, String(Date.now()));
+  });
+  // limpia las marcas de "ya avisado" de turnos que ya se cerraron
+  const abiertas = {}; filas.forEach(m => { if (m.nombre && !m.salida) abiertas[m.fila] = true; });
+  Object.keys(ya).filter(k => /^av:/.test(k) && !abiertas[k.split(":")[1]]).forEach(k => props.deleteProperty(k));
+}
+
+/**
+ * Qué avisos corresponden ahora. `ya` = avisos ya mandados ({clave: …}). Devuelve [{clave, nombre, titulo, texto}].
+ * No toca nada de Google: así se puede probar sola.
+ */
+function queAvisar(filas, ahora, cfg, ya) {
+  const out = [], hoy = fechaAv(ahora), horaAhora = Number(Utilities.formatDate(ahora, ZONA_AV, "H"));
+  filas.forEach(m => {
+    if (!m.nombre || m.salida || !/^\d\d:\d\d$/.test(m.entrada)) return;
+    const inicio = new Date(m.fecha + "T" + m.entrada + ":00-03:00").getTime();
+    const min = (ahora.getTime() - inicio) / 60000;
+    const pila = (tipo, extra) => "av:" + m.fila + ":" + tipo + (extra ? ":" + extra : "");
+    const nombre = m.nombre.split(" ")[0];
+    const olvido = (m.fecha < hoy && horaAhora >= HORA_CORTE_AV) || min > 20 * 60;
+    if (olvido) {
+      const k = pila("olvido");
+      if (!ya[k]) out.push({ clave: k, nombre: m.nombre, titulo: "Falta marcar la salida",
+        texto: "Hola " + nombre + " 👋 el " + m.fecha.slice(8) + "/" + m.fecha.slice(5, 7) + " entraste a las " + m.entrada + " y no marcaste la salida. Entrá a la app y cargá a qué hora saliste." });
+      return;
+    }
+    const ab = /(\d\d:\d\d)-\s*$/.exec(String(m.pausas || ""));
+    if (ab) {
+      const desdePausa = minutosEntre(ab[1], Utilities.formatDate(ahora, ZONA_AV, "HH:mm"));
+      const k = pila("pausa", ab[1].replace(":", ""));
+      if (desdePausa >= cfg.pausaMin && !ya[k]) out.push({ clave: k, nombre: m.nombre, titulo: "Pausa abierta",
+        texto: "Hola " + nombre + " 👋 tenés una pausa abierta desde las " + ab[1] + ". Cuando vuelvas, tocá Vuelvo de la pausa en la app." });
+    }
+    const k = pila("largo");
+    if (min >= cfg.salidaHoras * 60 && !ya[k]) out.push({ clave: k, nombre: m.nombre, titulo: "¿Marcaste la salida?",
+      texto: "Hola " + nombre + " 👋 llevás " + Math.floor(min / 60) + " h adentro desde las " + m.entrada + ". Si ya te fuiste, marcá la salida en la app." });
+  });
+  return out;
+}
+
+function leerConfigAv(v) {
+  const buscar = (txt, def) => { const r = v.find(x => String(x[0]).trim() === txt); const n = r ? Number(String(r[1]).replace(",", ".")) : NaN; return n > 0 ? n : def; };
+  return { salidaHoras: buscar("Avisar salida después de (horas)", 9), pausaMin: buscar("Avisar pausa después de (minutos)", 30) };
+}
+
+/** El mismo código que arma la app con el botón "Activar avisos": "lc-" + nombre sin tildes. */
+function idAvisos(n) {
+  const A = "áàäâéèëêíìïîóòöôúùüûñ", B = "aaaaeeeeiiiioooouuuun", t = String(n).toLowerCase();
+  let out = "";
+  for (let i = 0; i < t.length; i++) { const k = A.indexOf(t[i]); out += k >= 0 ? B[k] : t[i]; }
+  return "lc-" + out.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+function mandarPush(nombre, titulo, texto) {
+  const key = PropertiesService.getScriptProperties().getProperty("ONESIGNAL_KEY");
+  if (!key) throw new Error("Falta ONESIGNAL_KEY.");
+  const r = UrlFetchApp.fetch("https://api.onesignal.com/notifications?c=push", {
+    method: "post", contentType: "application/json", muteHttpExceptions: true,
+    headers: { Authorization: "Key " + key },
+    payload: JSON.stringify({ app_id: ONESIGNAL_APP, target_channel: "push", include_aliases: { external_id: [idAvisos(nombre)] },
+      headings: { en: titulo, es: titulo }, contents: { en: texto, es: texto }, url: LINK_APP }),
+  });
+  if (r.getResponseCode() >= 300) throw new Error("OneSignal respondió " + r.getResponseCode() + ": " + r.getContentText().slice(0, 200));
+}
+
+function fechaAv(d) { return Utilities.formatDate(d, ZONA_AV, "yyyy-MM-dd"); }
+function minutosEntre(a, b) {
+  const m = s => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
+  let x = m(b) - m(a); if (x < 0) x += 1440; return x;
+}
+
+/** Para probar a mano: manda un aviso de prueba a una persona (cambiar el nombre y ejecutar). */
+function probarAviso() { mandarPush("Matías", "Prueba de La Caleta", "Si ves esto, los avisos andan 👍"); }
