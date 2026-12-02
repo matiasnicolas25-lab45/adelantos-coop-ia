@@ -10,7 +10,7 @@
  *
  * Instalar (una sola vez):
  *   1. Configuración del proyecto (engranaje) → Propiedades de la secuencia de comandos → Agregar:
- *      ONESIGNAL_KEY = la "REST API Key" de OneSignal (Settings → Keys & IDs). Nunca se pega en otro lado.
+ *      ONESIGNAL_API_KEY = la "REST API Key" de OneSignal (Settings → Keys & IDs). Nunca se pega en otro lado.
  *   2. Arriba elegir la función activarAvisosCelular → Ejecutar → dar permiso.
  * Cada persona activa los avisos en su celular con el botón "🔔 Activar avisos en este celular" de la app.
  */
@@ -23,7 +23,7 @@ const LINK_APP = "https://lacaleta.ycr.com.ar/app";
 
 /** Correr una vez: deja el reloj cada 10 minutos, completa CONFIG y manda una prueba al registro. */
 function activarAvisosCelular() {
-  if (!PropertiesService.getScriptProperties().getProperty("ONESIGNAL_KEY")) throw new Error("Falta ONESIGNAL_KEY en Propiedades de la secuencia de comandos.");
+  if (!claveOneSignal()) throw new Error("Falta ONESIGNAL_API_KEY en Propiedades de la secuencia de comandos.");
   const cfg = SpreadsheetApp.openById(HORARIOS_ID).getSheetByName("CONFIG");
   const v = cfg.getRange("A1:A30").getDisplayValues().map(r => r[0]);
   const poner = (txt, val) => { if (v.indexOf(txt) < 0) { const f = cfg.getLastRow() + 1; cfg.getRange(f, 1, 1, 2).setValues([[txt, val]]); v.push(txt); } };
@@ -101,8 +101,8 @@ function idAvisos(n) {
 }
 
 function mandarPush(nombre, titulo, texto) {
-  const key = PropertiesService.getScriptProperties().getProperty("ONESIGNAL_KEY");
-  if (!key) throw new Error("Falta ONESIGNAL_KEY.");
+  const key = claveOneSignal();
+  if (!key) throw new Error("Falta ONESIGNAL_API_KEY.");
   const r = UrlFetchApp.fetch("https://api.onesignal.com/notifications?c=push", {
     method: "post", contentType: "application/json", muteHttpExceptions: true,
     headers: { Authorization: "Key " + key },
@@ -110,6 +110,12 @@ function mandarPush(nombre, titulo, texto) {
       headings: { en: titulo, es: titulo }, contents: { en: texto, es: texto }, url: LINK_APP }),
   });
   if (r.getResponseCode() >= 300) throw new Error("OneSignal respondió " + r.getResponseCode() + ": " + r.getContentText().slice(0, 200));
+}
+
+/** La REST API Key de OneSignal, guardada en Propiedades de la secuencia de comandos (ONESIGNAL_API_KEY). */
+function claveOneSignal() {
+  const p = PropertiesService.getScriptProperties();
+  return p.getProperty("ONESIGNAL_API_KEY") || p.getProperty("ONESIGNAL_KEY") || "";
 }
 
 function fechaAv(d) { return Utilities.formatDate(d, ZONA_AV, "yyyy-MM-dd"); }
