@@ -330,7 +330,7 @@ function abrir(n) {
     bin.onclick = function () { enviar("in", bin); };
     bout.onclick = function () { enviar("out", bout); };
     // Pausa por algo personal: ese rato no se cuenta en las horas. No pide ubicación.
-    var bpausa = el("button", { type: "button", className: "solo b-pausa", textContent: a && a.pausa ? "Vuelvo de la pausa" : "Pausa (algo personal)", hidden: !a });
+    var bpausa = el("button", { type: "button", className: "solo b-pausa", textContent: a && a.pausa ? "Vuelvo de la pausa" : "Pausa", hidden: !a });
     bpausa.onclick = function () {
       if (!pinOk()) return;
       bpausa.disabled = true; mostrar("Guardando…", false);
