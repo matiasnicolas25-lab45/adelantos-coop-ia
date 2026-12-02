@@ -46,8 +46,8 @@ function avisosCelular() {
   const props = PropertiesService.getScriptProperties(), ya = props.getProperties();
   const avisos = queAvisar(filas, new Date(), cfg, ya);
   avisos.forEach(a => {
-    try { mandarPush(a.nombre, a.titulo, a.texto); } catch (e) { console.log("No salió el aviso a " + a.nombre + ": " + e.message); }
-    props.setProperty(a.clave, String(Date.now()));
+    try { mandarPush(a.nombre, a.titulo, a.texto); props.setProperty(a.clave, String(Date.now())); }
+    catch (e) { console.log("No salió el aviso a " + a.nombre + " (se reintenta en 10 minutos): " + e.message); }
   });
   // limpia las marcas de "ya avisado" de turnos que ya se cerraron
   const abiertas = {}; filas.forEach(m => { if (m.nombre && !m.salida) abiertas[m.fila] = true; });
@@ -103,13 +103,21 @@ function idAvisos(n) {
 function mandarPush(nombre, titulo, texto) {
   const key = claveOneSignal();
   if (!key) throw new Error("Falta ONESIGNAL_API_KEY.");
-  const r = UrlFetchApp.fetch("https://api.onesignal.com/notifications?c=push", {
+  const pedido = {
     method: "post", contentType: "application/json", muteHttpExceptions: true,
     headers: { Authorization: "Key " + key },
     payload: JSON.stringify({ app_id: ONESIGNAL_APP, target_channel: "push", include_aliases: { external_id: [idAvisos(nombre)] },
       headings: { en: titulo, es: titulo }, contents: { en: texto, es: texto }, url: LINK_APP }),
-  });
+  };
+  // A veces Google no llega a api.onesignal.com ("Dirección no disponible"): se prueba la dirección clásica de OneSignal.
+  const direcciones = ["https://api.onesignal.com/notifications", "https://onesignal.com/api/v1/notifications"];
+  let r = null, ultimoError = null;
+  for (const url of direcciones) {
+    try { r = UrlFetchApp.fetch(url, pedido); break; } catch (e) { ultimoError = e; }
+  }
+  if (!r) throw ultimoError;
   if (r.getResponseCode() >= 300) throw new Error("OneSignal respondió " + r.getResponseCode() + ": " + r.getContentText().slice(0, 200));
+  return r.getContentText();
 }
 
 /** La REST API Key de OneSignal, guardada en Propiedades de la secuencia de comandos (ONESIGNAL_API_KEY). */
@@ -125,4 +133,4 @@ function minutosEntre(a, b) {
 }
 
 /** Para probar a mano: manda un aviso de prueba a una persona (cambiar el nombre y ejecutar). */
-function probarAviso() { mandarPush("Matías", "Prueba de La Caleta", "Si ves esto, los avisos andan 👍"); }
+function probarAviso() { console.log(mandarPush("Matías", "Prueba de La Caleta", "Si ves esto, los avisos andan 👍")); }
