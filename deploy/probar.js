@@ -34,7 +34,7 @@ let H;
 prueba("el programa no tiene errores de escritura", () => { new Function(fs.readFileSync(path.join(raiz, "apps/horarios-google/Codigo.gs"), "utf8")); });
 prueba("se puede cargar", () => {
   const src = fs.readFileSync(path.join(raiz, "apps/horarios-google/Codigo.gs"), "utf8");
-  H = new Function("Utilities", "LockService", src + "\nreturn { horaMal, minutosAntes, MIN_AFUERA_BLOQUEO, MIN_AFUERA_AVISO, duracion: typeof duracion === 'function' ? duracion : null };")(Utilities, LockService);
+  H = new Function("Utilities", "LockService", src + "\nreturn { horaMal, minutosAntes, MIN_AFUERA_BLOQUEO, MIN_AFUERA_AVISO, duracion: typeof duracion === 'function' ? duracion : null, pausaAbierta, minutosPausa, cerrarPausaAlSalir, FORMULA_HORAS };")(Utilities, LockService);
 });
 if (H) {
   const ahora = h => new Date(h + ":00-03:00");
@@ -50,6 +50,24 @@ if (H) {
   prueba("afuera: salida 10 min antes (se bloquea)", () => si(H.minutosAntes(entrada("2026-11-15", "17:00"), "23:20", ahora("2026-11-15T23:30")) < 15));
   prueba("afuera: salida 20 min antes (pasa con mail)", () => { const m = H.minutosAntes(entrada("2026-11-15", "17:00"), "23:10", ahora("2026-11-15T23:30")); si(m >= 15 && m < 30); });
   prueba("afuera: turno de noche, salida 00:30 marcada a la 01:00 = 30", () => igual(H.minutosAntes(entrada("2026-11-15", "17:00"), "00:30", ahora("2026-11-16T01:00")), 30));
+  prueba("pausa: ve la pausa abierta", () => { igual(H.pausaAbierta("18:10-"), "18:10"); igual(H.pausaAbierta("18:10-18:25, 20:00-"), "20:00"); igual(H.pausaAbierta("18:10-18:25"), ""); igual(H.pausaAbierta(""), ""); });
+  prueba("pausa: suma los minutos de las pausas cerradas", () => { igual(H.minutosPausa("18:10-18:25, 20:00-20:05"), 20); igual(H.minutosPausa("18:10-18:25, 20:00-"), 15); igual(H.minutosPausa("23:50-00:10*"), 20); igual(H.minutosPausa(""), 0); });
+  prueba("pausa: las horas del turno restan la pausa (columna L)", () => si(/-N\(R\[0\]C\[7\]\)\/60/.test(H.FORMULA_HORAS)));
+  const hojaFalsa = () => { const celdas = {}; const r = (f, c) => ({ setValue(v) { celdas[f + "," + c] = v; return this; }, setValues(v) { return this; }, setFontWeight() { return this; },
+    setBackground(b) { celdas[f + "," + c + ",fondo"] = b; return this; }, setFormulaR1C1(x) { celdas[f + "," + c + ",formula"] = x; return this; }, getDisplayValue() { return "Pausa (min)"; } });
+    return { celdas, getRange(a, b) { return typeof a === "string" ? r(a, 0) : r(a, b); } }; };
+  prueba("pausa abierta al salir: se cierra a la hora de salida y queda en amarillo", () => {
+    const h = hojaFalsa(); H.cerrarPausaAlSalir(h, { fila: 5, entrada: "17:00", pausas: "20:00-" }, "23:00");
+    igual(h.celdas["5,13"], "20:00-23:00*"); igual(h.celdas["5,12"], 180); igual(h.celdas["5,13,fondo"], "#fff2cc"); });
+  prueba("pausa abierta y salida olvidada anterior a la pausa: la pausa queda en 0", () => {
+    const h = hojaFalsa(); H.cerrarPausaAlSalir(h, { fila: 5, entrada: "17:00", pausas: "20:00-" }, "19:00");
+    igual(h.celdas["5,13"], "20:00-20:00*"); igual(h.celdas["5,12"], ""); });
+  prueba("sin pausa abierta, al salir no se toca nada", () => { const h = hojaFalsa(); H.cerrarPausaAlSalir(h, { fila: 5, entrada: "17:00", pausas: "18:00-18:10" }, "23:00"); igual(Object.keys(h.celdas).length, 0); });
+  prueba("la pantalla de horarios no tiene errores de escritura", () => {
+    const s = fs.readFileSync(path.join(raiz, "apps/horarios-google/Index.html"), "utf8"), re = /<script>([\s\S]*?)<\/script>/g; let m, n = 0;
+    while ((m = re.exec(s))) { new Function(m[1]); n++; }
+    si(n > 0); si(fs.readFileSync(path.join(raiz, "apps/horarios-google/Codigo.gs"), "utf8").indexOf(s.trim()) > 0, "la copia de la pantalla en Codigo.gs no es igual a Index.html");
+  });
 }
 
 console.log("Proporcionales (botón Nueva semana)");

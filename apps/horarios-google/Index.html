@@ -44,6 +44,10 @@
   .person.inside .av { background: var(--in); color: var(--card); border-color: var(--in); }
   .person.inside small { color: var(--in); font-weight: 600; }
   .person.olvido { border-color: var(--warn); background: var(--warn-bg); }
+  .person.pausa { border-color: var(--warn); }
+  .person.pausa .av { background: var(--warn); border-color: var(--warn); }
+  .person.pausa small { color: var(--warn); }
+  .b-pausa { background: var(--warn); color: var(--card); }
   .person.olvido small { color: var(--warn); font-weight: 600; }
   :focus-visible { outline: 3px solid var(--warn); outline-offset: 2px; }
   .empty, .hint { margin: 0; color: var(--muted); font-size: 15px; }
@@ -205,9 +209,9 @@ function cargar() {
 }
 function tarjeta(n) {
   var a = estado.abiertos[n], olv = olvidada(a);
-  var b = el("button", { type: "button", className: "person" + (olv ? " olvido" : a ? " inside" : "") },
+  var b = el("button", { type: "button", className: "person" + (olv ? " olvido" : a && a.pausa ? " inside pausa" : a ? " inside" : "") },
     el("span", { className: "av", textContent: iniciales(n) }),
-    el("span", {}, el("b", { textContent: n }), el("small", { textContent: olv ? "⚠ Falta marcar la salida" : a ? "Adentro hace " + lleva(a) : "Afuera" })));
+    el("span", {}, el("b", { textContent: n }), el("small", { textContent: olv ? "⚠ Falta marcar la salida" : a && a.pausa ? "En pausa desde las " + a.pausa : a ? "Adentro hace " + lleva(a) : "Afuera" })));
   b.onclick = function () { abrir(n); };
   return b;
 }
@@ -261,7 +265,7 @@ function abrir(n) {
   function pinOk() { if (pin.length !== 4) { mostrar("Poné tus 4 números.", true); return false; } return true; }
   var hint = el("p", { className: "hint", textContent: nuevo
     ? "Primera vez: elegí 4 números que te acuerdes. Ese va a ser tu PIN."
-    : a ? "Entraste a las " + a.entrada + ". Poné tu PIN y tocá Salí." : "Poné tu PIN y tocá Entré." });
+    : a && a.pausa ? "Estás en pausa desde las " + a.pausa + ". Poné tu PIN y tocá Vuelvo." : a ? "Entraste a las " + a.entrada + ". Poné tu PIN y tocá Salí." : "Poné tu PIN y tocá Entré." });
 
   var acciones;
   if (olv) {
@@ -325,7 +329,18 @@ function abrir(n) {
     };
     bin.onclick = function () { enviar("in", bin); };
     bout.onclick = function () { enviar("out", bout); };
-    acciones = el("div", { style: "display:grid;gap:14px" }, el("div", { className: "big" }, bin, bout), cajaAfuera);
+    // Pausa por algo personal: ese rato no se cuenta en las horas. No pide ubicación.
+    var bpausa = el("button", { type: "button", className: "solo b-pausa", textContent: a && a.pausa ? "Vuelvo de la pausa" : "Pausa (algo personal)", hidden: !a });
+    bpausa.onclick = function () {
+      if (!pinOk()) return;
+      bpausa.disabled = true; mostrar("Guardando…", false);
+      google.script.run.withSuccessHandler(function (r) {
+        if (!r.ok) { mostrar(r.texto, true); bpausa.disabled = false; return; }
+        var partes = r.texto.split(". ");
+        exito(partes[0].replace("¡Listo " + n + "! ", ""), partes.slice(1).join(". "));
+      }).withFailureHandler(function (err) { mostrar(err.message, true); bpausa.disabled = false; }).marcar(n, pin, a && a.pausa ? "vuelvo" : "pausa", null, null, "");
+    };
+    acciones = el("div", { style: "display:grid;gap:14px" }, el("div", { className: "big" }, bin, bout), bpausa, cajaAfuera);
     var cajaCel = el("div", { style: "display:grid;gap:10px" },
       el("label", { className: "hint", htmlFor: "cel", textContent: "Primero poné tu PIN y tu celular (una sola vez), para avisarte por WhatsApp si te olvidás de marcar:" }), cel, guardarCel);
     if (pideCel) acciones = el("div", { style: "display:grid;gap:14px" }, cajaCel, acciones);

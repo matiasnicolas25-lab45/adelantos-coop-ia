@@ -80,7 +80,7 @@ function calcularEstado() {
   const personas = activos.map(p => p.nombre), sinPin = activos.filter(p => !p.pin).map(p => p.nombre);
   const sinCel = activos.filter(p => !p.cel).map(p => p.nombre);
   const abiertos = {};
-  for (const m of leerMarcas()) if (!m.salida) abiertos[m.nombre] = { fecha: m.fecha, entrada: m.entrada };
+  for (const m of leerMarcas()) if (!m.salida) abiertos[m.nombre] = { fecha: m.fecha, entrada: m.entrada, pausa: pausaAbierta(m.pausas) };
   const olvidos = Object.keys(abiertos).filter(n => esOlvido(abiertos[n].fecha, abiertos[n].entrada));
   return { personas, sinPin, sinCel, abiertos, olvidos, ahora: hora(new Date()), hoy: fecha(new Date()) };
 }
@@ -108,7 +108,7 @@ function marcar(nombre, pin, tipo, pos, horaOlvido, cel) {
       if (lugar.afuera) return { ok: false, texto: "No estás en el club (" + lugar.dist + "). La entrada se marca cuando llegás al club." };
       const fila = hoja.getLastRow() + 1;
       hoja.getRange(fila, 1, 1, 4).setValues([["'" + fecha(ahora), p.nombre, "'" + hora(ahora), ""]]);
-      hoja.getRange(fila, 5).setFormulaR1C1('=IF(R[0]C[-1]="","",MOD(TIMEVALUE(R[0]C[-1])-TIMEVALUE(R[0]C[-2]),1)*24)');
+      hoja.getRange(fila, 5).setFormulaR1C1(FORMULA_HORAS);
       hoja.getRange(fila, 6, 1, 2).setValues([["app", ahora]]);
       hoja.getRange(fila, 8).setValue(lugar.texto);
       if (lugar.texto === "sin dato") hoja.getRange(fila, 8).setBackground("#fff2cc");
@@ -116,9 +116,23 @@ function marcar(nombre, pin, tipo, pos, horaOlvido, cel) {
       return { ok: true, texto: "¡Listo " + p.nombre + "! Entraste a las " + hora(ahora) + "." + lugar.aviso + nuevoPin(p) };
     }
     if (!abierta) return { ok: false, texto: p.nombre + ", no tenés una entrada abierta. Marcá la entrada primero." };
+    if (tipo === "pausa" || tipo === "vuelvo") {
+      if (esOlvido(abierta.fecha, abierta.entrada)) return { ok: false, texto: "Primero cargá la salida del " + abierta.fecha.slice(8) + "/" + abierta.fecha.slice(5, 7) + "." };
+      const ab = pausaAbierta(abierta.pausas);
+      if (tipo === "pausa") {
+        if (ab) return { ok: false, texto: p.nombre + ", ya estás en pausa desde las " + ab + ". Cuando vuelvas, tocá Vuelvo." };
+        escribirPausas(hoja, abierta.fila, (abierta.pausas ? abierta.pausas + ", " : "") + hora(ahora) + "-", false);
+        return { ok: true, texto: "¡Listo " + p.nombre + "! Pausa desde las " + hora(ahora) + ". Cuando vuelvas, tocá Vuelvo." };
+      }
+      if (!ab) return { ok: false, texto: p.nombre + ", no estás en pausa." };
+      const txt = abierta.pausas + hora(ahora);
+      escribirPausas(hoja, abierta.fila, txt, false);
+      return { ok: true, texto: "¡Listo " + p.nombre + "! Volviste a las " + hora(ahora) + ". Pausa de " + Math.round(duracion(ab, hora(ahora)) * 60) + " min." };
+    }
     if (tipo === "olvido") {
       const mal = horaMal(abierta, horaOlvido, ahora);
       if (mal) return { ok: false, texto: mal };
+      cerrarPausaAlSalir(hoja, abierta, horaOlvido);
       hoja.getRange(abierta.fila, 4).setValue("'" + horaOlvido).setBackground("#fff2cc");
       hoja.getRange(abierta.fila, 6).setValue("olvido: salida cargada por el socio el " + Utilities.formatDate(ahora, ZONA, "dd/MM HH:mm")).setBackground("#fff2cc");
       return { ok: true, texto: "¡Listo " + p.nombre + "! Quedó tu salida a las " + horaOlvido + ". Matías la va a revisar." };
@@ -134,6 +148,7 @@ function marcar(nombre, pin, tipo, pos, horaOlvido, cel) {
       // Sin ubicación (puede estar en el club con el GPS fallando): puede poner hasta la hora actual; queda en amarillo y, si es de los últimos 30 minutos, mail.
       const min = minutosAntes(abierta, horaOlvido, ahora);
       if (!sinDato && min < MIN_AFUERA_BLOQUEO) return { ok: false, pideHora: true, texto: "Desde afuera del club no se puede poner una hora después de las " + hora(new Date(ahora.getTime() - MIN_AFUERA_BLOQUEO * 60000)) + ". Poné la hora real en que saliste del club." };
+      cerrarPausaAlSalir(hoja, abierta, horaOlvido);
       hoja.getRange(abierta.fila, 4).setValue("'" + horaOlvido).setBackground("#fff2cc");
       hoja.getRange(abierta.fila, 6).setValue((sinDato ? "sin ubicación" : "afuera") + ": salida cargada por el socio el " + Utilities.formatDate(ahora, ZONA, "dd/MM HH:mm")).setBackground("#fff2cc");
       hoja.getRange(abierta.fila, 9).setValue(lugar.texto);
@@ -141,6 +156,7 @@ function marcar(nombre, pin, tipo, pos, horaOlvido, cel) {
       if (min < MIN_AFUERA_AVISO) try { avisoSalidaAfuera(p, abierta, horaOlvido, ahora, lugar, sinDato, min); } catch (e) {}
       return { ok: true, texto: "¡Listo " + p.nombre + "! Quedó tu salida a las " + horaOlvido + ". Como la cargaste " + (sinDato ? "sin ubicación" : "desde afuera del club") + ", Matías la va a revisar." + nuevoPin(p) };
     }
+    cerrarPausaAlSalir(hoja, abierta, hora(ahora));
     hoja.getRange(abierta.fila, 4).setValue("'" + hora(ahora));
     hoja.getRange(abierta.fila, 9).setValue(lugar.texto);
     hoja.getRange(abierta.fila, 11).setValue(lugar.coord);
@@ -212,8 +228,9 @@ function misHoras(nombre, pin) {
     if (m.nombre !== p.nombre) continue;
     const dia = dias.find(d => d.fecha === m.fecha);
     if (!dia) continue;
-    dia.turnos.push(m.entrada + " a " + (m.salida || "…"));
-    dia.horas += duracion(m.entrada, m.salida);
+    const pm = m.salida ? minutosPausa(m.pausas) : 0;
+    dia.turnos.push(m.entrada + " a " + (m.salida || "…") + (pm ? " (pausa " + pm + " min)" : ""));
+    dia.horas += Math.max(0, duracion(m.entrada, m.salida) - pm / 60);
   }
   return { nombre: p.nombre, dias, total: dias.reduce((a, d) => a + d.horas, 0) };
 }
@@ -344,11 +361,11 @@ function leerMarcas() {
   const hoja = libro().getSheetByName("MARCAS"), ultima = hoja.getLastRow();
   if (ultima < 2) return [];
   const desdeFila = Math.max(2, ultima - 599);
-  const v = hoja.getRange(desdeFila, 1, ultima - desdeFila + 1, 4).getDisplayValues();
+  const v = hoja.getRange(desdeFila, 1, ultima - desdeFila + 1, 13).getDisplayValues();
   const out = [];
   for (let i = 0; i < v.length; i++) {
     if (!v[i][1]) continue;
-    out.push({ fila: desdeFila + i, fecha: v[i][0], nombre: v[i][1], entrada: v[i][2], salida: v[i][3] });
+    out.push({ fila: desdeFila + i, fecha: v[i][0], nombre: v[i][1], entrada: v[i][2], salida: v[i][3], pausas: String(v[i][12] || "") });
   }
   return out;
 }
@@ -373,6 +390,45 @@ function sabado(d) {
   const dow = Number(Utilities.formatDate(d, ZONA, "u")); // 1 = lunes … 7 = domingo
   return new Date(d.getTime() - ((dow + 1) % 7) * 86400000);
 }
+/* ---------------- pausas ---------------- */
+// En MARCAS: L = minutos de pausa (número, se resta en Horas), M = detalle ("18:10-18:25, 20:00-" = la última sigue abierta).
+// Una pausa que se cerró sola al marcar la salida lleva * al final y queda en amarillo para revisar.
+const FORMULA_HORAS = '=IF(R[0]C[-1]="","",MOD(TIMEVALUE(R[0]C[-1])-TIMEVALUE(R[0]C[-2]),1)*24-N(R[0]C[7])/60)';
+
+/** Hora de inicio de la pausa abierta ("18:10"), o "" si no hay. */
+function pausaAbierta(txt) {
+  const m = /(\d\d:\d\d)-\s*$/.exec(String(txt || ""));
+  return m ? m[1] : "";
+}
+/** Minutos de las pausas cerradas. */
+function minutosPausa(txt) {
+  let t = 0; const re = /(\d\d:\d\d)-(\d\d:\d\d)/g; let m;
+  while ((m = re.exec(String(txt || "")))) t += Math.round(duracion(m[1], m[2]) * 60);
+  return t;
+}
+/** Guarda el detalle y los minutos de pausa del turno, y deja la fórmula de Horas que los resta. */
+function escribirPausas(hoja, fila, txt, revisar) {
+  prepararPausas(hoja);
+  hoja.getRange(fila, 13).setValue(txt);
+  hoja.getRange(fila, 12).setValue(minutosPausa(txt) || "");
+  hoja.getRange(fila, 5).setFormulaR1C1(FORMULA_HORAS);
+  if (revisar) hoja.getRange(fila, 13).setBackground("#fff2cc");
+}
+/** Si quedó una pausa abierta al marcar la salida, se cierra a esa hora (nunca antes de que empiece) y queda para revisar. */
+function cerrarPausaAlSalir(hoja, abierta, salida) {
+  const ab = pausaAbierta(abierta.pausas);
+  if (!ab) return;
+  const fin = duracion(abierta.entrada, salida) >= duracion(abierta.entrada, ab) ? salida : ab;
+  escribirPausas(hoja, abierta.fila, abierta.pausas + fin + "*", true);
+}
+/** Títulos de las columnas de pausa (la primera vez). */
+function prepararPausas(hoja) {
+  if (hoja.getRange("L1").getDisplayValue() === "Pausa (min)") return;
+  const nota = hoja.getRange("M1").getDisplayValue();
+  hoja.getRange("L1:M1").setValues([["Pausa (min)", "Pausas"]]).setFontWeight("bold");
+  if (nota) hoja.getRange("N1").setValue(nota);
+}
+
 function duracion(a, b) {
   if (!a || !b) return 0;
   const m = s => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
@@ -412,15 +468,16 @@ function avisoDiario(prueba) {
   leerPersonal().forEach(p => personal[p.nombre] = p);
   const v = libro().getSheetByName("MARCAS").getDataRange().getDisplayValues();
   const ayer = fecha(new Date(Date.now() - 86400000));
-  const olvidos = [], afuera = [], cargadas = [];
+  const olvidos = [], afuera = [], cargadas = [], pausas = [];
   for (let i = 1; i < v.length; i++) {
     const [f, nombre, entrada, salida, , origen, , lugarIn, lugarOut] = v[i];
     if (!nombre) continue;
     if (!salida && esOlvido(f, entrada)) olvidos.push({ nombre, f, entrada });
+    if (f === ayer && /\*/.test(v[i][12] || "")) pausas.push({ nombre, f, entrada, salida, detalle: v[i][12] });
     if (f === ayer && !/^(afuera|sin ubicación)/.test(origen) && (/^NO/.test(lugarIn) || /^NO/.test(lugarOut))) afuera.push({ nombre, f, entrada, salida, lugar: /^NO/.test(lugarIn) ? lugarIn : lugarOut });
     if (/^(olvido|afuera|sin ubicación)/.test(origen) && origen.indexOf(Utilities.formatDate(new Date(Date.now() - 86400000), ZONA, "dd/MM")) >= 0) cargadas.push({ nombre, f, entrada, salida, afuera: /^afuera/.test(origen), sinUbic: /^sin ubicación/.test(origen), lugar: lugarOut });
   }
-  if (!olvidos.length && !afuera.length && !cargadas.length && !prueba) return;
+  if (!olvidos.length && !afuera.length && !cargadas.length && !pausas.length && !prueba) return;
   const dia = f => f.slice(8) + "/" + f.slice(5, 7);
   const wa = (nombre, texto) => {
     const c = (personal[nombre] || {}).cel;
@@ -449,7 +506,13 @@ function avisoDiario(prueba) {
         "). Acordate de marcar la entrada y la salida estando en el club 🙏") + "</li>");
     html += "</ul>";
   }
-  if (!olvidos.length && !afuera.length && !cargadas.length) html += "<p>Prueba: los avisos quedaron activados. Todos los días a las " + (Number(libro().getSheetByName("CONFIG").getRange("B6").getValue()) || 12) + " h te llega este mail si hay algo para revisar.</p>";
+  if (pausas.length) {
+    html += "<h3>Pausas sin \"Vuelvo\" (se cerraron solas al salir, revisar)</h3><ul>";
+    pausas.forEach(o => html += "<li style='margin:8px 0'><b>" + o.nombre + "</b>: " + dia(o.f) + " de " + o.entrada + " a " + o.salida + " · pausas " + o.detalle.replace(/\*/g, "") + "." +
+      wa(o.nombre, "Hola " + o.nombre + " 👋 el " + dia(o.f) + " tocaste Pausa en la app y no tocaste Vuelvo: la pausa se cerró sola cuando marcaste la salida. ¿Nos confirmás a qué hora volviste? 🙏") + "</li>");
+    html += "</ul>";
+  }
+  if (!olvidos.length && !afuera.length && !cargadas.length && !pausas.length) html += "<p>Prueba: los avisos quedaron activados. Todos los días a las " + (Number(libro().getSheetByName("CONFIG").getRange("B6").getValue()) || 12) + " h te llega este mail si hay algo para revisar.</p>";
   html += "<p style='color:#888;font-size:13px'>Planilla: " + libro().getUrl() + "</p></div>";
   MailApp.sendEmail(Session.getEffectiveUser().getEmail(), (prueba ? "Prueba · " : "") + "La Caleta · avisos de horarios", "Abrí este mail en un programa que muestre HTML.", { htmlBody: html, name: "La Caleta" });
 }
@@ -650,6 +713,10 @@ const PANTALLA = `<!DOCTYPE html>
   .person.inside .av { background: var(--in); color: var(--card); border-color: var(--in); }
   .person.inside small { color: var(--in); font-weight: 600; }
   .person.olvido { border-color: var(--warn); background: var(--warn-bg); }
+  .person.pausa { border-color: var(--warn); }
+  .person.pausa .av { background: var(--warn); border-color: var(--warn); }
+  .person.pausa small { color: var(--warn); }
+  .b-pausa { background: var(--warn); color: var(--card); }
   .person.olvido small { color: var(--warn); font-weight: 600; }
   :focus-visible { outline: 3px solid var(--warn); outline-offset: 2px; }
   .empty, .hint { margin: 0; color: var(--muted); font-size: 15px; }
@@ -811,9 +878,9 @@ function cargar() {
 }
 function tarjeta(n) {
   var a = estado.abiertos[n], olv = olvidada(a);
-  var b = el("button", { type: "button", className: "person" + (olv ? " olvido" : a ? " inside" : "") },
+  var b = el("button", { type: "button", className: "person" + (olv ? " olvido" : a && a.pausa ? " inside pausa" : a ? " inside" : "") },
     el("span", { className: "av", textContent: iniciales(n) }),
-    el("span", {}, el("b", { textContent: n }), el("small", { textContent: olv ? "⚠ Falta marcar la salida" : a ? "Adentro hace " + lleva(a) : "Afuera" })));
+    el("span", {}, el("b", { textContent: n }), el("small", { textContent: olv ? "⚠ Falta marcar la salida" : a && a.pausa ? "En pausa desde las " + a.pausa : a ? "Adentro hace " + lleva(a) : "Afuera" })));
   b.onclick = function () { abrir(n); };
   return b;
 }
@@ -867,7 +934,7 @@ function abrir(n) {
   function pinOk() { if (pin.length !== 4) { mostrar("Poné tus 4 números.", true); return false; } return true; }
   var hint = el("p", { className: "hint", textContent: nuevo
     ? "Primera vez: elegí 4 números que te acuerdes. Ese va a ser tu PIN."
-    : a ? "Entraste a las " + a.entrada + ". Poné tu PIN y tocá Salí." : "Poné tu PIN y tocá Entré." });
+    : a && a.pausa ? "Estás en pausa desde las " + a.pausa + ". Poné tu PIN y tocá Vuelvo." : a ? "Entraste a las " + a.entrada + ". Poné tu PIN y tocá Salí." : "Poné tu PIN y tocá Entré." });
 
   var acciones;
   if (olv) {
@@ -931,7 +998,18 @@ function abrir(n) {
     };
     bin.onclick = function () { enviar("in", bin); };
     bout.onclick = function () { enviar("out", bout); };
-    acciones = el("div", { style: "display:grid;gap:14px" }, el("div", { className: "big" }, bin, bout), cajaAfuera);
+    // Pausa por algo personal: ese rato no se cuenta en las horas. No pide ubicación.
+    var bpausa = el("button", { type: "button", className: "solo b-pausa", textContent: a && a.pausa ? "Vuelvo de la pausa" : "Pausa (algo personal)", hidden: !a });
+    bpausa.onclick = function () {
+      if (!pinOk()) return;
+      bpausa.disabled = true; mostrar("Guardando…", false);
+      google.script.run.withSuccessHandler(function (r) {
+        if (!r.ok) { mostrar(r.texto, true); bpausa.disabled = false; return; }
+        var partes = r.texto.split(". ");
+        exito(partes[0].replace("¡Listo " + n + "! ", ""), partes.slice(1).join(". "));
+      }).withFailureHandler(function (err) { mostrar(err.message, true); bpausa.disabled = false; }).marcar(n, pin, a && a.pausa ? "vuelvo" : "pausa", null, null, "");
+    };
+    acciones = el("div", { style: "display:grid;gap:14px" }, el("div", { className: "big" }, bin, bout), bpausa, cajaAfuera);
     var cajaCel = el("div", { style: "display:grid;gap:10px" },
       el("label", { className: "hint", htmlFor: "cel", textContent: "Primero poné tu PIN y tu celular (una sola vez), para avisarte por WhatsApp si te olvidás de marcar:" }), cel, guardarCel);
     if (pideCel) acciones = el("div", { style: "display:grid;gap:14px" }, cajaCel, acciones);
