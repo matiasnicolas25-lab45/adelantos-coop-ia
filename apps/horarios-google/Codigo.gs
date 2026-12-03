@@ -916,7 +916,7 @@ function dibujar() {
   dentro.forEach(function (n) { ad.append(tarjeta(n)); });
   estado.personas.filter(function (n) { return !estado.abiertos[n]; }).forEach(function (n) { to.append(tarjeta(n)); });
 }
-function cerrar() { $("sheet").hidden = true; $("box").textContent = ""; cargar(); }
+function cerrar() { gpsApagar(); $("sheet").hidden = true; $("box").textContent = ""; cargar(); }
 $("sheet").addEventListener("click", function (e) { if (e.target.id === "sheet") cerrar(); });
 document.addEventListener("keydown", function (e) { if (e.key === "Escape") cerrar(); });
 
@@ -940,6 +940,7 @@ function horaOk(v) { return /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(v); }
 
 function abrir(n) {
   var a = estado.abiertos[n], olv = olvidada(a), nuevo = (estado.sinPin || []).indexOf(n) >= 0;
+  if (!olv) gpsPrender();
   var box = $("box"); box.textContent = "";
   var pin = "";
   var dots = el("div", { className: "pin" }, el("span"), el("span"), el("span"), el("span"));
@@ -1113,15 +1114,32 @@ function abrir(n) {
   $("sheet").hidden = false;
 }
 
-/* Pide la ubicación solo al marcar. Si no hay permiso o tarda, marca igual sin ubicación. */
+/* El GPS se prende apenas se abre la tarjeta de la persona: mientras pone el PIN ya va buscando,
+   así al tocar Entré/Salí la ubicación ya está lista y no hay que esperar. Se apaga al cerrar. */
+var GPS = { vigia: null, pos: null, cuando: 0 };
+function gpsPrender() {
+  gpsApagar(); GPS.pos = null; GPS.cuando = 0;
+  try {
+    GPS.vigia = navigator.geolocation.watchPosition(function (p) {
+      var nueva = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy };
+      // se queda con la más precisa, salvo que la guardada ya tenga más de 20 segundos
+      if (!GPS.pos || nueva.acc <= GPS.pos.acc || Date.now() - GPS.cuando > 20000) { GPS.pos = nueva; GPS.cuando = Date.now(); }
+    }, function () {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+  } catch (e) {}
+}
+function gpsApagar() { try { if (GPS.vigia !== null) navigator.geolocation.clearWatch(GPS.vigia); } catch (e) {} GPS.vigia = null; }
+
+/* Al marcar: si el GPS ya encontró la ubicación hace menos de 2 minutos, se usa al instante.
+   Si no, se pide una (hasta 9 segundos). Si no hay permiso o tarda, marca igual sin ubicación. */
 function ubicacion(listo) {
+  if (GPS.pos && Date.now() - GPS.cuando < 120000) { listo(GPS.pos); return; }
   var hecho = false;
-  function fin(p) { if (!hecho) { hecho = true; listo(p); } }
+  function fin(p) { if (!hecho) { hecho = true; listo(p || (GPS.pos && Date.now() - GPS.cuando < 120000 ? GPS.pos : null)); } }
   setTimeout(function () { fin(null); }, 9000);
   try {
     navigator.geolocation.getCurrentPosition(
       function (p) { fin({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }); },
-      function () { fin(null); }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+      function () { fin(null); }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 });
   } catch (e) { fin(null); }
 }
 
