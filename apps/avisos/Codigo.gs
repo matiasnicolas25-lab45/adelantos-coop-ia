@@ -6,6 +6,7 @@
  *   - si lleva muchas horas adentro sin marcar la salida (CONFIG "Avisar salida después de (horas)", 9 si está vacío),
  *   - si tiene una pausa abierta hace rato (CONFIG "Avisar pausa después de (minutos)", 30 si está vacío),
  *   - si quedó una salida olvidada de un día anterior.
+ * Y a todos, cuando en CONFIG se pone "Mostrar adelantos" o "Mostrar retiros" en SÍ (estaba en NO).
  * Cada aviso sale una sola vez por turno (o por pausa).
  *
  * Instalar (una sola vez):
@@ -49,6 +50,17 @@ function avisosCelular() {
     try { mandarPush(a.nombre, a.titulo, a.texto); props.setProperty(a.clave, String(Date.now())); }
     catch (e) { console.log("No salió el aviso a " + a.nombre + " (se reintenta en 10 minutos): " + e.message); }
   });
+  // adelantos / retiros: cuando en CONFIG pasan de NO a SÍ, aviso a todos (una sola vez)
+  try {
+    const conf = libro.getSheetByName("CONFIG").getRange("A1:B30").getDisplayValues();
+    const pub = cambiosPublicacion(conf, ya);
+    if (pub.avisos.length) {
+      const todos = libro.getSheetByName("PERSONAL").getDataRange().getDisplayValues().slice(1)
+        .filter(r => String(r[0]).trim() && String(r[3]).trim().toUpperCase() !== "NO").map(r => String(r[0]).trim());
+      pub.avisos.forEach(a => { try { mandarPush(todos, a.titulo, a.texto); } catch (e) { console.log("No salió el aviso de " + a.titulo + ": " + e.message); } });
+    }
+    Object.keys(pub.estado).forEach(k => props.setProperty(k, pub.estado[k]));
+  } catch (e) { console.log("No se pudo revisar adelantos/retiros: " + e.message); }
   // una vez por día, desde las 8, actualiza la pestaña AVISOS ACTIVADOS
   const hoyQ = "quien:" + fechaAv(new Date());
   if (!ya[hoyQ] && Number(Utilities.formatDate(new Date(), ZONA_AV, "H")) >= 8) {
@@ -106,13 +118,14 @@ function idAvisos(n) {
   return "lc-" + out.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 }
 
+/** `nombre` puede ser una persona o una lista de personas. */
 function mandarPush(nombre, titulo, texto) {
   const key = claveOneSignal();
   if (!key) throw new Error("Falta ONESIGNAL_API_KEY.");
   const pedido = {
     method: "post", contentType: "application/json", muteHttpExceptions: true,
     headers: { Authorization: "Key " + key },
-    payload: JSON.stringify({ app_id: ONESIGNAL_APP, target_channel: "push", include_aliases: { external_id: [idAvisos(nombre)] },
+    payload: JSON.stringify({ app_id: ONESIGNAL_APP, target_channel: "push", include_aliases: { external_id: [].concat(nombre).map(idAvisos) },
       headings: { en: titulo, es: titulo }, contents: { en: texto, es: texto }, url: LINK_APP }),
   };
   // A veces Google no llega a api.onesignal.com ("Dirección no disponible"): se prueba la dirección clásica de OneSignal.
@@ -168,6 +181,26 @@ function quienActivoAvisos() {
   hoja.autoResizeColumns(1, 4);
   const faltan = filas.filter(f => f[1] === "NO").length;
   return faltan + " de " + filas.length + " todavía no activaron los avisos.";
+}
+
+/**
+ * Mira en CONFIG "Mostrar adelantos" y "Mostrar retiros". Si alguno pasó de NO a SÍ desde la última vez, devuelve el aviso para todos.
+ * La primera vez solo guarda cómo están (no avisa). Devuelve { avisos: [{titulo, texto}], estado: {clave: "SI"|"NO"} }.
+ */
+function cambiosPublicacion(conf, ya) {
+  const QUE = [
+    { clave: "pub:adelantos", dato: "Mostrar adelantos", titulo: "Ya están tus adelantos 💵", texto: "Ya están tus adelantos de la semana. Entrá a la app, tocá tu nombre y Mis adelantos." },
+    { clave: "pub:retiros", dato: "Mostrar retiros", titulo: "Ya está tu retiro 💰", texto: "Ya está tu retiro de la semana. Entrá a la app, tocá tu nombre y Mi retiro de la semana." },
+  ];
+  const out = { avisos: [], estado: {} };
+  QUE.forEach(q => {
+    const r = conf.find(x => String(x[0]).trim().indexOf(q.dato) === 0);
+    if (!r) return;
+    const ahora = /^s/i.test(String(r[1]).trim()) ? "SI" : "NO";
+    if (ya[q.clave] === "NO" && ahora === "SI") out.avisos.push({ titulo: q.titulo, texto: q.texto });
+    if (ya[q.clave] !== ahora) out.estado[q.clave] = ahora;
+  });
+  return out;
 }
 
 /** Cuántos celulares con avisos prendidos tiene una persona, según la respuesta de OneSignal. */

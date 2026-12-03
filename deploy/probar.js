@@ -73,7 +73,7 @@ if (H) {
 console.log("Avisos al celular");
 let AV;
 prueba("el programa no tiene errores de escritura", () => {
-  AV = new Function("Utilities", fs.readFileSync(path.join(raiz, "apps/avisos/Codigo.gs"), "utf8") + ";return {queAvisar, idAvisos, leerConfigAv, celusActivos};")(Utilities);
+  AV = new Function("Utilities", fs.readFileSync(path.join(raiz, "apps/avisos/Codigo.gs"), "utf8") + ";return {queAvisar, idAvisos, leerConfigAv, celusActivos, cambiosPublicacion};")(Utilities);
 });
 if (AV) {
   const cfg = { salidaHoras: 9, pausaMin: 30 }, t = h => new Date(h + ":00-03:00");
@@ -87,6 +87,13 @@ if (AV) {
   prueba("quién activó: cuenta solo los celulares con avisos prendidos", () => {
     igual(AV.celusActivos({ subscriptions: [{ type: "ChromePush", enabled: true }, { type: "Email", enabled: true }, { type: "SafariPush", enabled: false }] }), 1);
     igual(AV.celusActivos({}), 0);
+  });
+  prueba("adelantos/retiros: avisa solo al pasar de NO a SÍ, y la primera vez no", () => {
+    const conf = (a, r) => [["Mostrar adelantos (SÍ/NO)", a], ["Mostrar retiros (SÍ/NO)", r]];
+    let x = AV.cambiosPublicacion(conf("SÍ", "si"), {}); igual(x.avisos.length, 0); igual(x.estado["pub:adelantos"], "SI");
+    x = AV.cambiosPublicacion(conf("SÍ", "NO"), { "pub:adelantos": "NO", "pub:retiros": "SI" }); igual(x.avisos.length, 1); si(/adelantos/.test(x.avisos[0].titulo));
+    x = AV.cambiosPublicacion(conf("SÍ", "si"), { "pub:adelantos": "SI", "pub:retiros": "NO" }); igual(x.avisos.length, 1); si(/retiro/.test(x.avisos[0].titulo));
+    x = AV.cambiosPublicacion(conf("SÍ", "si"), { "pub:adelantos": "SI", "pub:retiros": "SI" }); igual(x.avisos.length, 0); igual(Object.keys(x.estado).length, 0);
   });
   prueba("8 h adentro: no avisa", () => igual(AV.queAvisar([fila()], t("2026-12-02T17:00"), cfg, {}).length, 0));
   prueba("9 h adentro: avisa una vez que marque la salida", () => {
