@@ -140,7 +140,9 @@ function marcar(nombre, pin, tipo, pos, horaOlvido, cel) {
     // Fuera del club: no se toma la hora del momento, el socio pone la hora en que salió (nunca más tarde que ahora).
     // Sin ubicación (permiso negado, compu sin GPS) se trata igual: no se puede saber si está en el club.
     const sinDato = lugar.texto === "sin dato";
-    if (lugar.afuera || sinDato) {
+    // Sin ubicación al tocar Salí (el GPS no contestó): se guarda la hora del momento, sin revisar ni mail,
+    // y en "Origen" queda "falta precisión GPS" para ir registrando cuántas veces pasa.
+    if (lugar.afuera || (sinDato && horaOlvido)) {
       if (!horaOlvido) return { ok: false, pideHora: true, texto: (sinDato ? "No pudimos ver tu ubicación" : "No estás en el club (" + lugar.dist + ")") + ". Poné la hora en que saliste." };
       const mal = horaMal(abierta, horaOlvido, ahora);
       if (mal) return { ok: false, pideHora: true, texto: mal };
@@ -158,6 +160,7 @@ function marcar(nombre, pin, tipo, pos, horaOlvido, cel) {
     }
     cerrarPausaAlSalir(hoja, abierta, hora(ahora));
     hoja.getRange(abierta.fila, 4).setValue("'" + hora(ahora));
+    if (sinDato) hoja.getRange(abierta.fila, 6).setValue("falta precisión GPS");
     hoja.getRange(abierta.fila, 9).setValue(lugar.texto);
     hoja.getRange(abierta.fila, 11).setValue(lugar.coord);
     return { ok: true, texto: "¡Listo " + p.nombre + "! Saliste a las " + hora(ahora) + "." + lugar.aviso + nuevoPin(p) };
