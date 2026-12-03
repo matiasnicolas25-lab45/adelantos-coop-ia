@@ -52,7 +52,7 @@ Nombres exactos de pestaña (varios tienen espacio al final):
 ## 3. Flujo semanal
 
 1. Leer el grupo de WhatsApp **"Adelantos Coope"** (WhatsApp Web o el chat exportado a Drive). Mat indica desde qué mensaje arrancar y dónde cortar.
-   - **La semana va de jueves a jueves: lo que se llevan el jueves de cierre (aunque llegue después del corte o Mat lo pase aparte) va en la semana que termina ese jueves.** La semana nueva (encabezado + devolución) se abre recién cuando llega la foto DEVUELVEN del sábado. Si se abre antes, la app le muestra al socio solo esa semana vacía (Mat, 26/11/2026: Romi $100.000 del 26/11).
+   - **La semana va de jueves a jueves.** Lo del jueves de cierre va en la semana que termina ese jueves **solo si llega antes de que se cargue esa semana**. **Lo que quedó afuera de la carga anterior (llegó después del corte) va en la semana nueva, después de la devolución, con su fecha real** (Mat, 03/12/2026: lo de Lau del 26/11 a las 23:12 va en la semana 26/11–03/12 con fecha 26/11; no se agregan filas a una semana ya cargada). La semana nueva (encabezado + devolución) se abre recién cuando llega la foto DEVUELVEN del sábado.
 2. WhatsApp Web carga los mensajes de a partes: hacer scroll y juntar todos (`[data-pre-plain-text]`). Antes de armar mensajes, volver a revisar por si alguien **editó o reenvió** un mensaje.
 3. En cada pestaña, después de la última fila:
    - Fila encabezado: `SEMANA DEL dd/mm AL dd/mm` en **columna A, negrita, letra negra**.
