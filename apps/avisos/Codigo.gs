@@ -49,6 +49,12 @@ function avisosCelular() {
     try { mandarPush(a.nombre, a.titulo, a.texto); props.setProperty(a.clave, String(Date.now())); }
     catch (e) { console.log("No salió el aviso a " + a.nombre + " (se reintenta en 10 minutos): " + e.message); }
   });
+  // una vez por día, desde las 8, actualiza la pestaña AVISOS ACTIVADOS
+  const hoyQ = "quien:" + fechaAv(new Date());
+  if (!ya[hoyQ] && Number(Utilities.formatDate(new Date(), ZONA_AV, "H")) >= 8) {
+    try { quienActivoAvisos(); Object.keys(ya).filter(k => /^quien:/.test(k)).forEach(k => props.deleteProperty(k)); props.setProperty(hoyQ, "1"); }
+    catch (e) { console.log("No se pudo revisar quién activó los avisos: " + e.message); }
+  }
   // limpia las marcas de "ya avisado" de turnos que ya se cerraron
   const abiertas = {}; filas.forEach(m => { if (m.nombre && !m.salida) abiertas[m.fila] = true; });
   Object.keys(ya).filter(k => /^av:/.test(k) && !abiertas[k.split(":")[1]]).forEach(k => props.deleteProperty(k));
@@ -130,6 +136,43 @@ function fechaAv(d) { return Utilities.formatDate(d, ZONA_AV, "yyyy-MM-dd"); }
 function minutosEntre(a, b) {
   const m = s => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
   let x = m(b) - m(a); if (x < 0) x += 1440; return x;
+}
+
+/**
+ * Le pregunta a OneSignal, persona por persona del PERSONAL (las activas), si tiene los avisos activados en algún celular,
+ * y lo escribe en la pestaña "AVISOS ACTIVADOS" de Horarios (primero los que faltan).
+ * Se actualiza sola una vez por día (desde las 8); para verlo en el momento, ejecutar esta función.
+ */
+function quienActivoAvisos() {
+  const libro = SpreadsheetApp.openById(HORARIOS_ID);
+  const per = libro.getSheetByName("PERSONAL").getDataRange().getDisplayValues().slice(1)
+    .filter(r => String(r[0]).trim() && String(r[3]).trim().toUpperCase() !== "NO").map(r => String(r[0]).trim());
+  const key = claveOneSignal();
+  if (!key) throw new Error("Falta ONESIGNAL_API_KEY.");
+  const filas = per.map(n => {
+    const url = "https://api.onesignal.com/apps/" + ONESIGNAL_APP + "/users/by/external_id/" + encodeURIComponent(idAvisos(n));
+    let celus = 0, nota = "";
+    try {
+      const r = UrlFetchApp.fetch(url, { headers: { Authorization: "Key " + key }, muteHttpExceptions: true });
+      if (r.getResponseCode() === 200) celus = celusActivos(JSON.parse(r.getContentText()));
+      else if (r.getResponseCode() !== 404) nota = "OneSignal respondió " + r.getResponseCode();
+    } catch (e) { nota = "No se pudo consultar: " + e.message; }
+    return [n, nota ? "?" : celus ? "SÍ" : "NO", celus || "", nota];
+  }).sort((a, b) => (a[1] === "NO" ? 0 : 1) - (b[1] === "NO" ? 0 : 1) || a[0].localeCompare(b[0]));
+  let hoja = libro.getSheetByName("AVISOS ACTIVADOS");
+  if (!hoja) hoja = libro.insertSheet("AVISOS ACTIVADOS");
+  hoja.clear();
+  hoja.getRange(1, 1, 1, 4).setValues([["Nombre", "Avisos activados", "Celulares", "Revisado el " + Utilities.formatDate(new Date(), ZONA_AV, "dd/MM HH:mm")]]).setFontWeight("bold");
+  if (filas.length) hoja.getRange(2, 1, filas.length, 4).setValues(filas);
+  filas.forEach((f, i) => hoja.getRange(i + 2, 2).setBackground(f[1] === "SÍ" ? "#d9ead3" : f[1] === "NO" ? "#f4c7c3" : "#fff2cc"));
+  hoja.autoResizeColumns(1, 4);
+  const faltan = filas.filter(f => f[1] === "NO").length;
+  return faltan + " de " + filas.length + " todavía no activaron los avisos.";
+}
+
+/** Cuántos celulares con avisos prendidos tiene una persona, según la respuesta de OneSignal. */
+function celusActivos(usuario) {
+  return ((usuario && usuario.subscriptions) || []).filter(s => /Push$/.test(String(s.type || "")) && s.enabled !== false).length;
 }
 
 /** Para probar a mano: manda un aviso de prueba a una persona (cambiar el nombre y ejecutar). */

@@ -73,7 +73,7 @@ if (H) {
 console.log("Avisos al celular");
 let AV;
 prueba("el programa no tiene errores de escritura", () => {
-  AV = new Function("Utilities", fs.readFileSync(path.join(raiz, "apps/avisos/Codigo.gs"), "utf8") + ";return {queAvisar, idAvisos, leerConfigAv};")(Utilities);
+  AV = new Function("Utilities", fs.readFileSync(path.join(raiz, "apps/avisos/Codigo.gs"), "utf8") + ";return {queAvisar, idAvisos, leerConfigAv, celusActivos};")(Utilities);
 });
 if (AV) {
   const cfg = { salidaHoras: 9, pausaMin: 30 }, t = h => new Date(h + ":00-03:00");
@@ -83,6 +83,10 @@ if (AV) {
     const f = new Function(s.match(/function idAvisos\(n\) \{[\s\S]*?\n\}/)[0] + ";return idAvisos;")();
     ["Matías", "Ana Julia", "Belén", "Mónica", "Yasmila"].forEach(n => igual(f(n), AV.idAvisos(n), n));
     igual(AV.idAvisos("Ana Julia"), "lc-ana-julia"); igual(AV.idAvisos("Matías"), "lc-matias");
+  });
+  prueba("quién activó: cuenta solo los celulares con avisos prendidos", () => {
+    igual(AV.celusActivos({ subscriptions: [{ type: "ChromePush", enabled: true }, { type: "Email", enabled: true }, { type: "SafariPush", enabled: false }] }), 1);
+    igual(AV.celusActivos({}), 0);
   });
   prueba("8 h adentro: no avisa", () => igual(AV.queAvisar([fila()], t("2026-12-02T17:00"), cfg, {}).length, 0));
   prueba("9 h adentro: avisa una vez que marque la salida", () => {
