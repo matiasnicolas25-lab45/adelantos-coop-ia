@@ -60,6 +60,15 @@ function avisosCelular() {
       pub.avisos.forEach(a => { try { mandarPush(todos, a.titulo, a.texto); } catch (e) { console.log("No salió el aviso de " + a.titulo + ": " + e.message); } });
     }
     Object.keys(pub.estado).forEach(k => props.setProperty(k, pub.estado[k]));
+    // prueba: si en CONFIG "Mandar prueba de adelantos a" hay un nombre, le manda los dos avisos solo a esa persona y borra el nombre
+    const fp = conf.findIndex(x => String(x[0]).trim() === "Mandar prueba de adelantos a");
+    if (fp >= 0 && String(conf[fp][1]).trim()) {
+      const quien = String(conf[fp][1]).trim();
+      libro.getSheetByName("CONFIG").getRange(fp + 1, 2).setValue("");
+      cambiosPublicacion([["Mostrar adelantos", "SÍ"], ["Mostrar retiros", "SÍ"]], { "pub:adelantos": "NO", "pub:retiros": "NO" })
+        .avisos.forEach(a => mandarPush(quien, a.titulo, a.texto));
+      console.log("Prueba de adelantos mandada a " + quien);
+    }
   } catch (e) { console.log("No se pudo revisar adelantos/retiros: " + e.message); }
   // una vez por día, desde las 8, actualiza la pestaña AVISOS ACTIVADOS
   const hoyQ = "quien:" + fechaAv(new Date());
