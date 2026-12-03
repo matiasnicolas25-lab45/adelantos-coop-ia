@@ -6,7 +6,8 @@
  *   - si lleva muchas horas adentro sin marcar la salida (CONFIG "Avisar salida después de (horas)", 9 si está vacío),
  *   - si tiene una pausa abierta hace rato (CONFIG "Avisar pausa después de (minutos)", 30 si está vacío),
  *   - si quedó una salida olvidada de un día anterior.
- * Y a todos, cuando en CONFIG se pone "Mostrar adelantos" o "Mostrar retiros" en SÍ (estaba en NO).
+ * Y a todos, cuando en CONFIG se pone "Mostrar adelantos" o "Mostrar retiros" en SÍ (estaba en NO),
+ * o cuando se escribe un mensaje en CONFIG "Mandar aviso a todos (escribí el mensaje)".
  * Cada aviso sale una sola vez por turno (o por pausa).
  *
  * Instalar (una sola vez):
@@ -68,6 +69,22 @@ function avisosCelular() {
       cambiosPublicacion([["Mostrar adelantos", "SÍ"], ["Mostrar retiros", "SÍ"]], { "pub:adelantos": "NO", "pub:retiros": "NO" })
         .avisos.forEach(a => mandarPush(quien, a.titulo, a.texto));
       console.log("Prueba de adelantos mandada a " + quien);
+    }
+    // aviso libre: si en CONFIG "Mandar aviso a todos (escribí el mensaje)" hay texto, les llega a todos los activos y se borra.
+    // En la columna C queda cuándo y qué se mandó la última vez.
+    const fa = conf.findIndex(x => String(x[0]).trim().indexOf("Mandar aviso a todos") === 0);
+    if (fa >= 0 && String(conf[fa][1]).trim()) {
+      const texto = String(conf[fa][1]).trim(), hojaCfg = libro.getSheetByName("CONFIG");
+      hojaCfg.getRange(fa + 1, 2).setValue("");
+      const todos = libro.getSheetByName("PERSONAL").getDataRange().getDisplayValues().slice(1)
+        .filter(r => String(r[0]).trim() && String(r[3]).trim().toUpperCase() !== "NO").map(r => String(r[0]).trim());
+      try {
+        mandarPush(todos, "La Caleta", texto);
+        hojaCfg.getRange(fa + 1, 3).setValue("Último enviado el " + Utilities.formatDate(new Date(), ZONA_AV, "dd/MM HH:mm") + ": " + texto);
+      } catch (e) {
+        hojaCfg.getRange(fa + 1, 2).setValue(texto);
+        hojaCfg.getRange(fa + 1, 3).setValue("No salió (se reintenta en 10 minutos): " + e.message);
+      }
     }
   } catch (e) { console.log("No se pudo revisar adelantos/retiros: " + e.message); }
   // una vez por día, desde las 8, actualiza la pestaña AVISOS ACTIVADOS
