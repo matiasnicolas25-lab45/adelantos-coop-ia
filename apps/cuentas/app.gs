@@ -26,7 +26,8 @@ const HOJAS = {
     "Mensaje enviado", "Enviado por", "Pagó", "Marcado por"],
 };
 
-function libro() { return SpreadsheetApp.openById(LIBRO_ID); }
+let LIBRO_ABIERTO = null;   // se abre una sola vez por pedido
+function libro() { return LIBRO_ABIERTO || (LIBRO_ABIERTO = SpreadsheetApp.openById(LIBRO_ID)); }
 function hoja(nombre) {
   const lib = libro();
   let sh = lib.getSheetByName(nombre);
@@ -379,8 +380,12 @@ function datos(token) {
   const cli = {}; filas("CLIENTES").forEach(r => cli[String(r[0])] = r);
   const est = {}; filas("ESTADO").forEach(r => { if (fTxt(r[0]) === periodo) est[String(r[1])] = r; });
   const fac = {}; filas("FACTURAS").forEach(r => { const k = String(r[5]); if (k) (fac[k] = fac[k] || []).push({ fecha: r[0], tipo: r[2], numero: r[4], total: r[11] }); });
-  const mv = {}; filas("MOVIMIENTOS").forEach(r => { if (fTxt(r[0]) === periodo) (mv[String(r[1])] = mv[String(r[1])] || []).push(r); });
-  const todos = {}; filas("MOVIMIENTOS").forEach(r => { if (r[4] === "Pago") { const k = String(r[1]), f = fTxt(r[2]); if (!todos[k] || f > todos[k]) todos[k] = f; } });
+  // MOVIMIENTOS es la hoja más grande (crece con cada Excel): se lee una sola vez.
+  const mv = {}, todos = {};
+  filas("MOVIMIENTOS").forEach(r => {
+    if (fTxt(r[0]) === periodo) (mv[String(r[1])] = mv[String(r[1])] || []).push(r);
+    if (r[4] === "Pago") { const k = String(r[1]), f = fTxt(r[2]); if (!todos[k] || f > todos[k]) todos[k] = f; }
+  });
   let desde = "", hasta = periodo;
   const inicioRec = fechaDato(DATO_INICIO_RECARGO), hoy = Utilities.formatDate(new Date(), ZONA, "yyyy-MM-dd");
   const cargados = {}; filas("RECARGOS").forEach(r => { const k = String(r[0]), f = fTxt(r[2]); if (!cargados[k] || f > cargados[k]) cargados[k] = f; });
