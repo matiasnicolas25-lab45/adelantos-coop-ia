@@ -210,3 +210,9 @@ function celusActivos(usuario) {
 
 /** Para probar a mano: manda un aviso de prueba a una persona (cambiar el nombre y ejecutar). */
 function probarAviso() { console.log(mandarPush("Matías", "Prueba de La Caleta", "Si ves esto, los avisos andan 👍")); }
+
+/** Para probar a mano: le manda a Matías los avisos de adelantos y de retiro, tal cual les van a llegar a todos. */
+function probarAvisoAdelantos() {
+  cambiosPublicacion([["Mostrar adelantos", "SÍ"], ["Mostrar retiros", "SÍ"]], { "pub:adelantos": "NO", "pub:retiros": "NO" })
+    .avisos.forEach(a => console.log(mandarPush("Matías", a.titulo, a.texto)));
+}
