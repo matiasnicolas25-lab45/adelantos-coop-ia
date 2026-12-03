@@ -923,11 +923,35 @@ function cerrar() { gpsApagar(); $("sheet").hidden = true; $("box").textContent 
 $("sheet").addEventListener("click", function (e) { if (e.target.id === "sheet") cerrar(); });
 document.addEventListener("keydown", function (e) { if (e.key === "Escape") cerrar(); });
 
-function exito(texto, detalle) {
+function exito(texto, detalle, n) {
   vibrar();
   var box = $("box"); box.textContent = "";
   box.append(el("div", { className: "ok" }, el("div", { className: "tick", textContent: "✓" }), el("p", { textContent: texto }), detalle ? el("small", { textContent: detalle }) : ""));
+  if (n && pedirAvisos(n)) { box.append(cartelAvisos(n)); return; }
   setTimeout(cerrar, detalle ? 6000 : 2200);
+}
+/* Después de marcar, si este celular no tiene los avisos activados, la app los pide sola (una vez por día si dicen "Ahora no"). */
+function pedirAvisos(n) {
+  if (leerLocal("avisos-" + idAvisos(n)) === "si") return false;
+  if (leerLocal("avisos-no-" + idAvisos(n)) === hhmmDia()) return false;
+  try { return !!(window.parent && window.parent.OneSignalDeferred || window.top && window.top.OneSignalDeferred); } catch (e) { return false; }
+}
+function hhmmDia() { var d = new Date(); return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+function cartelAvisos(n) {
+  var txt = el("p", { textContent: "🔔 Activá los avisos para enterarte cuando estén tus adelantos y tu retiro, y para que te avisemos si te olvidás de marcar la salida." });
+  var si = el("button", { type: "button", className: "solo b-in", textContent: "Activar" });
+  var no = el("button", { type: "button", className: "close", textContent: "Ahora no" });
+  var caja = el("div", { className: "panel", style: "display:grid;gap:10px;margin-top:14px" }, txt, si, no);
+  si.onclick = function () {
+    si.disabled = true; no.disabled = true; txt.textContent = "Activando avisos…";
+    activarAvisosCelu(n, function (ok, t) {
+      txt.textContent = t;
+      if (ok) { guardarLocal("avisos-" + idAvisos(n), "si"); setTimeout(cerrar, 2500); }
+      else { no.disabled = false; no.textContent = "Cerrar"; }
+    });
+  };
+  no.onclick = function () { guardarLocal("avisos-no-" + idAvisos(n), hhmmDia()); cerrar(); };
+  return caja;
 }
 
 /* Campo de hora simple: se escriben los 4 números y los dos puntos se ponen solos (16:00). */
@@ -1019,7 +1043,7 @@ function abrir(n) {
           if (!r.ok && r.pideHora) { posAfuera = pos; mostrar(r.texto, true); cajaAfuera.hidden = false; horaAfuera.focus(); return; }
           if (!r.ok) { mostrar(r.texto, true); btn.disabled = false; return; }
           var partes = r.texto.split(". ");
-          exito(partes[0].replace("¡Listo " + n + "! ", ""), partes.slice(1).join(". "));
+          exito(partes[0].replace("¡Listo " + n + "! ", ""), partes.slice(1).join(". "), n);
         }).withFailureHandler(function (err) { mostrar(err.message, true); btn.disabled = false; }).marcar(n, pin, tipo, pos, null, pideCel ? numero : "");
       });
     };
@@ -1109,7 +1133,7 @@ function abrir(n) {
     if (!pinOk()) return;
     verAvisos.disabled = true; mostrar("Activando avisos…", false);
     google.script.run.withSuccessHandler(function () {
-      activarAvisosCelu(n, function (ok, texto) { mostrar(texto, !ok); verAvisos.disabled = false; if (ok) verAvisos.textContent = "🔔 Avisos activados ✓"; });
+      activarAvisosCelu(n, function (ok, texto) { mostrar(texto, !ok); verAvisos.disabled = false; if (ok) { verAvisos.textContent = "🔔 Avisos activados ✓"; guardarLocal("avisos-" + idAvisos(n), "si"); } });
     }).withFailureHandler(function (err) { verAvisos.disabled = false; mostrar(err.message, true); }).misHoras(n, pin);
   };
   box.append(el("h3", { textContent: n }), hint, dots, teclas, acciones, msg,
