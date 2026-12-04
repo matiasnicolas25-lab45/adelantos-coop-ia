@@ -51,7 +51,7 @@ Nombres exactos de pestaña (varios tienen espacio al final):
 
 ## 3. Flujo semanal
 
-1. Leer el grupo de WhatsApp **"Adelantos Coope"** (WhatsApp Web). Mat indica desde qué mensaje arrancar y dónde cortar. Lo que llega después del corte queda para la semana siguiente.
+1. Leer el grupo de WhatsApp **"Adelantos Coope"** (WhatsApp Web). Mat indica desde qué mensaje arrancar y dónde cortar. Un adelanto que llega después del corte del jueves pero **antes de la devolución del sábado** va en la semana que está abierta (la que se devuelve ese sábado), no en una semana nueva: la semana nueva se abre recién después de la devolución (regla de Mat, 04/12).
 2. WhatsApp Web carga los mensajes de a partes: hacer scroll y juntar todos (`[data-pre-plain-text]`). Antes de armar mensajes, volver a revisar por si alguien **editó o reenvió** un mensaje.
 3. En cada pestaña, después de la última fila:
    - Fila encabezado: `SEMANA DEL dd/mm AL dd/mm` en **columna A, negrita, letra negra**.
@@ -115,7 +115,7 @@ Nombres exactos de pestaña (varios tienen espacio al final):
 
 - Monto en pesos sin descripción ("30 mil", "$50000") = **adelanto efectivo** (DEBE). No preguntar.
 - "Devuelvo …" = HABER.
-- **Tope efectivo: $150.000 por socio por ciclo.** Si se pasa, se carga igual y se marca en el mensaje.
+- **Tope efectivo: $150.000 por socio por semana** (de devolución a devolución). Si se pasa, se carga igual y se marca en el concepto ("se pasó del tope de $150.000 por $X").
 - "lo retira / se lo lleva Yoa" → se le carga a quien lo pidió, no a Yoa.
 - Uber sin monto: ignorar.
 - **Cumples:** a todos los socios menos el cumpleañero y Jesús (Leticia incluida desde oct. 2026). Concepto `Cumple [Nombre]`.
