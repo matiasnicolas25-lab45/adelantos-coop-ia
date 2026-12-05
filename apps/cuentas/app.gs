@@ -596,26 +596,17 @@ function facturar(token, f) {
     const n = ult + 1, hoy = Utilities.formatDate(new Date(), ZONA, "yyyyMMdd");
     // Igual que en Comprobantes en línea: "Productos y Servicios" (concepto 3), período facturado y vto. del pago = día de la factura.
     const desde = hoy, hasta = hoy;
-    // Dato adicional de La Caleta (igual que en Comprobantes en línea, pedido de Matías 05/12/2026): "Excepción cómputo IVA
-    // crédito fiscal" (opcional 5) con motivo 02 = conferencias/congresos. ARCA lo define solo para facturas A.
-    const opc = tipo === 1 ? "<ar:Opcionales><ar:Opcional><ar:Id>5</ar:Id><ar:Valor>02</ar:Valor></ar:Opcional></ar:Opcionales>" : "";
-    const armar = conOpc => "<ar:FECAEDetRequest><ar:Concepto>3</ar:Concepto><ar:DocTipo>" + docTipo + "</ar:DocTipo><ar:DocNro>" + docNro + "</ar:DocNro>" +
+    const det = "<ar:FECAEDetRequest><ar:Concepto>3</ar:Concepto><ar:DocTipo>" + docTipo + "</ar:DocTipo><ar:DocNro>" + docNro + "</ar:DocNro>" +
       "<ar:CbteDesde>" + n + "</ar:CbteDesde><ar:CbteHasta>" + n + "</ar:CbteHasta><ar:CbteFch>" + hoy + "</ar:CbteFch>" +
       "<ar:ImpTotal>" + fmt(total) + "</ar:ImpTotal><ar:ImpTotConc>0</ar:ImpTotConc><ar:ImpNeto>" + fmt(neto) + "</ar:ImpNeto>" +
       "<ar:ImpOpEx>0</ar:ImpOpEx><ar:ImpTrib>0</ar:ImpTrib><ar:ImpIVA>" + fmt(iva) + "</ar:ImpIVA>" +
       "<ar:FchServDesde>" + desde + "</ar:FchServDesde><ar:FchServHasta>" + hasta + "</ar:FchServHasta><ar:FchVtoPago>" + hoy + "</ar:FchVtoPago>" +
       "<ar:MonId>PES</ar:MonId><ar:MonCotiz>1</ar:MonCotiz><ar:CondicionIVAReceptorId>" + cond + "</ar:CondicionIVAReceptorId>" +
       "<ar:Iva><ar:AlicIva><ar:Id>5</ar:Id><ar:BaseImp>" + fmt(neto) + "</ar:BaseImp><ar:Importe>" + fmt(iva) + "</ar:Importe></ar:AlicIva></ar:Iva>" +
-      (conOpc ? opc : "") + "</ar:FECAEDetRequest>";
-    const pedir = conOpc => xmlTag(wsfe("FECAESolicitar", "<ar:FeCAEReq><ar:FeCabReq><ar:CantReg>1</ar:CantReg><ar:PtoVta>" + PUNTO_VENTA + "</ar:PtoVta><ar:CbteTipo>" + tipo +
-      "</ar:CbteTipo></ar:FeCabReq><ar:FeDetReq>" + armar(conOpc) + "</ar:FeDetReq></ar:FeCAEReq>"), "FECAEDetResponse");
-    let resp = pedir(!!opc), sinOpc = "";
-    // Si ARCA no acepta el dato adicional, la factura se hace igual sin él (no se frena la caja) y queda anotado por qué.
-    if (opc && xmlTag(resp, "Resultado") !== "A") {
-      const o = xmlTag(resp, "Observaciones");
-      sinOpc = (desescapar(xmlTag(o, "Msg")) || "sin detalle") + (o ? " (código " + xmlTag(o, "Code") + ")" : "");
-      resp = pedir(false);
-    }
+      "</ar:FECAEDetRequest>";
+    const r = wsfe("FECAESolicitar", "<ar:FeCAEReq><ar:FeCabReq><ar:CantReg>1</ar:CantReg><ar:PtoVta>" + PUNTO_VENTA + "</ar:PtoVta><ar:CbteTipo>" + tipo +
+      "</ar:CbteTipo></ar:FeCabReq><ar:FeDetReq>" + det + "</ar:FeDetReq></ar:FeCAEReq>");
+    const resp = xmlTag(r, "FECAEDetResponse");
     if (xmlTag(resp, "Resultado") !== "A") {
       const obs = xmlTag(resp, "Observaciones");
       throw new Error("ARCA rechazó la factura: " + (desescapar(xmlTag(obs, "Msg")) || "sin detalle") + (obs ? " (código " + xmlTag(obs, "Code") + ")" : ""));
@@ -630,7 +621,6 @@ function facturar(token, f) {
     const filaFac = sh.getLastRow();
     if (docTipo === "80" && !filas("CUIT").some(r => String(r[1]).replace(/\D/g, "") === docNro)) hoja("CUIT").appendRow([receptor + " " + docNro, docNro, "OK (agregado por una factura)"]);
     registrar(yo.nombre, "Hizo la factura " + f.tipo + " " + numero, receptor, "$" + fmt(total) + " · CAE " + cae + " · Pago: " + venta);
-    if (sinOpc) registrar(yo.nombre, "Factura " + numero + " SIN el dato adicional (Excepción cómputo IVA): ARCA no lo aceptó", receptor, sinOpc);
     let pdf = "", errPdf = "";
     try {
       pdf = facturaPdf({ tipo: f.tipo, n: n, fecha: new Date(), docTipo: docTipo, docNro: docNro, nombre: receptor, domicilio: f.domicilio || "",
