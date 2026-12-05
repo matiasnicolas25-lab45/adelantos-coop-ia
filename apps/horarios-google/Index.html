@@ -403,14 +403,15 @@ function abrir(n) {
     zona.textContent = ""; zona.append(el("div", { className: "panel" }, el("p", { className: "hint", textContent: "Buscando tu retiro… puede tardar unos segundos." })));
     google.script.run.withSuccessHandler(function (r) {
       verRet.disabled = false; msg.hidden = true; zona.textContent = "";
-      if (!r.visible) { zona.append(el("div", { className: "panel" }, el("h4", { textContent: "Mi retiro de la semana" }), el("p", { className: "hint", textContent: "Los retiros de la semana todavía no están listos. Se publican cuando la tesorera termina de cargarlos." }))); return; }
-      if (r.error) { zona.append(el("div", { className: "panel" }, el("h4", { textContent: "Mi retiro de la semana" }), el("p", { className: "hint", textContent: r.error }))); return; }
+      var conComp = function () { comprobantes(n, pin, zona); };
+      if (!r.visible) { zona.append(el("div", { className: "panel" }, el("h4", { textContent: "Mi retiro de la semana" }), el("p", { className: "hint", textContent: "Los retiros de la semana todavía no están listos. Se publican cuando la tesorera termina de cargarlos." }))); conComp(); return; }
+      if (r.error) { zona.append(el("div", { className: "panel" }, el("h4", { textContent: "Mi retiro de la semana" }), el("p", { className: "hint", textContent: r.error }))); conComp(); return; }
       var p = el("div", { className: "panel" }, el("h4", { textContent: "Mi retiro de la semana" })), t = el("table");
       r.lineas.forEach(function (x) {
         if (x.total) { p.append(t); p.append(el("div", { className: "total" }, el("span", { textContent: "Total" }), el("b", { textContent: x.monto }))); t = el("table"); return; }
         var tr = t.insertRow(); tr.append(el("td", { textContent: x.concepto }), el("td", { className: "m", textContent: x.monto }));
       });
-      p.append(t); zona.append(p);
+      p.append(t); zona.append(p); conComp();
     }).withFailureHandler(function (err) { verRet.disabled = false; mostrar(err.message, true); }).misAdelantos(n, pin, "retiro");
   };
   verHoras.onclick = function () {
@@ -467,6 +468,32 @@ function abrir(n) {
   box.append(el("h3", { textContent: n }), hint, dots, teclas, acciones, msg,
     el("div", { className: "consultas" }, el("h2", { textContent: "Consultar (no marca nada)" }), el("div", { className: "two" }, verHoras, verAdel), verRet, verAvisos), zona, cerrarB);
   $("sheet").hidden = false;
+}
+
+/* Comprobantes de transferencia: Matías los sube a Drive (una carpeta por socio) y cada uno ve los suyos acá, con su PIN. */
+function comprobantes(n, pin, zona) {
+  google.script.run.withSuccessHandler(function (lista) {
+    if (!lista || !lista.length) return;
+    var p = el("div", { className: "panel" }, el("h4", { textContent: "Comprobante de transferencia" }));
+    var ver = el("div", { style: "display:grid;gap:10px" });
+    lista.forEach(function (c) {
+      var b = el("button", { type: "button", textContent: "🧾 " + c.fecha + " · " + c.archivo });
+      b.onclick = function () {
+        b.disabled = true; ver.textContent = ""; ver.append(el("p", { className: "hint", textContent: "Abriendo el comprobante…" }));
+        google.script.run.withSuccessHandler(function (f) {
+          b.disabled = false; ver.textContent = "";
+          var bin = atob(f.datos), bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          var url = URL.createObjectURL(new Blob([bytes], { type: f.mime }));
+          if (f.mime.indexOf("image/") === 0) ver.append(el("img", { src: url, alt: f.nombre, style: "width:100%;border-radius:12px" }));
+          ver.append(el("a", { href: url, download: f.nombre, target: "_blank", rel: "noopener", className: "hint", textContent: "Descargar " + f.nombre }));
+        }).withFailureHandler(function (err) { b.disabled = false; ver.textContent = ""; ver.append(el("p", { className: "hint", textContent: err.message })); })
+          .misAdelantos(n, pin, "comprobante:" + c.id);
+      };
+      p.append(b);
+    });
+    p.append(ver); zona.append(p);
+  }).withFailureHandler(function () {}).misAdelantos(n, pin, "comprobantes");
 }
 
 /* El GPS se prende apenas se abre la tarjeta de la persona: mientras pone el PIN ya va buscando,

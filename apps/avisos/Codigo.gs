@@ -8,6 +8,7 @@
  *   - si quedó una salida olvidada de un día anterior.
  * Y a todos, cuando en CONFIG se pone "Mostrar adelantos" o "Mostrar retiros" en SÍ (estaba en NO),
  * o cuando se escribe un mensaje en CONFIG "Mandar aviso a todos (escribí el mensaje)".
+ * Y a cada persona cuando Matías sube su comprobante de transferencia (hoja COMPROBANTES de Horarios).
  * Cada aviso sale una sola vez por turno (o por pausa).
  *
  * Instalar (una sola vez):
@@ -87,6 +88,21 @@ function avisosCelular() {
       }
     }
   } catch (e) { console.log("No se pudo revisar adelantos/retiros: " + e.message); }
+  // comprobantes de transferencia nuevos (hoja COMPROBANTES de Horarios): un aviso a cada persona y se anota la fecha en "Avisado"
+  try {
+    const hc = libro.getSheetByName("COMPROBANTES");
+    if (hc && hc.getLastRow() > 1) {
+      const v = hc.getRange(2, 1, hc.getLastRow() - 1, 5).getDisplayValues(), porPersona = {};
+      v.forEach((r, i) => { if (String(r[1]).trim() && !String(r[4]).trim()) (porPersona[String(r[1]).trim()] = porPersona[String(r[1]).trim()] || []).push(i + 2); });
+      const cuando = Utilities.formatDate(new Date(), ZONA_AV, "dd/MM HH:mm");
+      Object.keys(porPersona).forEach(n => {
+        try {
+          mandarPush(n, "Comprobante de transferencia 🧾", "Hola " + n.split(" ")[0] + " 👋 ya está tu comprobante de transferencia. Entrá a la app, tocá tu nombre y Mi retiro de la semana.");
+          porPersona[n].forEach(f => hc.getRange(f, 5).setValue(cuando));
+        } catch (e) { console.log("No salió el aviso de comprobante a " + n + " (se reintenta en 10 minutos): " + e.message); }
+      });
+    }
+  } catch (e) { console.log("No se pudieron revisar los comprobantes: " + e.message); }
   // una vez por día, desde las 8, actualiza la pestaña AVISOS ACTIVADOS
   const hoyQ = "quien:" + fechaAv(new Date());
   if (!ya[hoyQ] && Number(Utilities.formatDate(new Date(), ZONA_AV, "H")) >= 8) {

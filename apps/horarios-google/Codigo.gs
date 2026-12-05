@@ -245,6 +245,8 @@ function nuevoPin(p) { return p.nuevo ? " Tu PIN quedó guardado: " + p.pin + ".
 /** Adelantos de la última semana de la persona, solo si en CONFIG "Mostrar adelantos" dice SÍ. */
 function misAdelantos(nombre, pin, que) {
   if (que === "retiro") return miRetiro(nombre, pin);   // mismo nombre de función para no tocar la página de WordPress
+  if (que === "comprobantes") return misComprobantes(nombre, pin);
+  if (/^comprobante:/.test(String(que))) return unComprobante(nombre, pin, String(que).slice(12));
   const p = validar(nombre, pin);
   const ver = String(libro().getSheetByName("CONFIG").getRange("B5").getDisplayValue()).trim().toUpperCase();
   if (ver !== "SÍ" && ver !== "SI") return { visible: false };
@@ -306,6 +308,71 @@ function miRetiro(nombre, pin) {
   const out = { visible: true, lineas: lineas };
   try { cache.put(clave, JSON.stringify(out), 300); } catch (e) {}
   return out;
+}
+
+/* ---------- comprobantes de transferencia ----------
+ * Carpeta de Drive "Comprobantes de retiro" con una subcarpeta por socio (el nombre como en PERSONAL).
+ * Matías arrastra el PDF o la foto a la carpeta de la persona. Cada 10 minutos se anotan en la hoja COMPROBANTES
+ * (de ahí lee la app, y el programa de avisos le manda la notificación a esa persona y pone la fecha en "Avisado").
+ */
+const DATO_CARPETA_COMP = "Carpeta de comprobantes (no tocar)";
+const ENC_COMP = ["Subido", "Socio", "Archivo", "Id", "Avisado"];
+
+/** Correr una vez desde el editor (Ejecutar): crea la carpeta, las subcarpetas y la hoja COMPROBANTES. Se puede volver a correr. */
+function prepararComprobantes() {
+  const carpeta = carpetaComprobantes(true);
+  revisarComprobantes();
+  return "Listo: " + carpeta.getUrl();
+}
+function carpetaComprobantes(crear) {
+  const cfg = libro().getSheetByName("CONFIG"), v = cfg.getRange("A1:B40").getDisplayValues();
+  const i = v.findIndex(r => String(r[0]).trim() === DATO_CARPETA_COMP);
+  if (i >= 0 && String(v[i][1]).trim()) { try { return DriveApp.getFolderById(String(v[i][1]).trim()); } catch (e) {} }
+  if (!crear) return null;
+  const padres = DriveApp.getFileById(libro().getId()).getParents();
+  const nueva = (padres.hasNext() ? padres.next() : DriveApp.getRootFolder()).createFolder("Comprobantes de retiro");
+  const fila = i >= 0 ? i + 1 : cfg.getLastRow() + 1;
+  cfg.getRange(fila, 1, 1, 2).setValues([[DATO_CARPETA_COMP, nueva.getId()]]);
+  return nueva;
+}
+function hojaComprobantes() {
+  let h = libro().getSheetByName("COMPROBANTES");
+  if (!h) { h = libro().insertSheet("COMPROBANTES"); h.getRange(1, 1, 1, ENC_COMP.length).setValues([ENC_COMP]).setFontWeight("bold"); h.setFrozenRows(1); }
+  return h;
+}
+/** Crea la subcarpeta de quien no tenga y anota los archivos nuevos. Lo corre el reloj de 10 minutos. */
+function revisarComprobantes() {
+  const carpeta = carpetaComprobantes(false);
+  if (!carpeta) return;
+  const subs = {}, it = carpeta.getFolders();
+  while (it.hasNext()) { const f = it.next(); subs[f.getName().trim()] = f; }
+  leerPersonal().filter(p => p.activo).forEach(p => { if (!subs[p.nombre]) subs[p.nombre] = carpeta.createFolder(p.nombre); });
+  const h = hojaComprobantes(), ya = {};
+  if (h.getLastRow() > 1) h.getRange(2, 4, h.getLastRow() - 1, 1).getDisplayValues().forEach(r => ya[r[0]] = true);
+  const nuevos = [];
+  Object.keys(subs).forEach(nombre => {
+    const fs = subs[nombre].getFiles();
+    while (fs.hasNext()) { const f = fs.next(); if (!ya[f.getId()]) nuevos.push([f.getDateCreated(), nombre, f.getName(), f.getId(), ""]); }
+  });
+  nuevos.sort((a, b) => a[0] - b[0]);
+  if (nuevos.length) h.getRange(h.getLastRow() + 1, 1, nuevos.length, ENC_COMP.length).setValues(nuevos);
+}
+/** Los últimos 6 comprobantes de la persona (lo más nuevo primero). */
+function misComprobantes(nombre, pin) {
+  const p = validar(nombre, pin), h = libro().getSheetByName("COMPROBANTES");
+  if (!h || h.getLastRow() < 2) return [];
+  return h.getRange(2, 1, h.getLastRow() - 1, 4).getValues().filter(r => String(r[1]).trim() === p.nombre)
+    .sort((a, b) => new Date(b[0]) - new Date(a[0])).slice(0, 6)
+    .map(r => ({ id: String(r[3]), archivo: String(r[2]), fecha: Utilities.formatDate(new Date(r[0]), ZONA, "dd/MM") }));
+}
+/** Un comprobante (solo si es de esa persona), en base64 para mostrarlo en la app. */
+function unComprobante(nombre, pin, id) {
+  const p = validar(nombre, pin), h = libro().getSheetByName("COMPROBANTES");
+  const r = h && h.getLastRow() > 1 ? h.getRange(2, 1, h.getLastRow() - 1, 4).getValues().find(x => String(x[3]) === id) : null;
+  if (!r || String(r[1]).trim() !== p.nombre) throw new Error("No encuentro ese comprobante.");
+  const b = DriveApp.getFileById(id).getBlob();
+  if (b.getBytes().length > 8 * 1024 * 1024) throw new Error("El comprobante es muy grande para mostrarlo acá. Pedíselo a Matías.");
+  return { nombre: b.getName(), mime: b.getContentType() || "application/pdf", datos: Utilities.base64Encode(b.getBytes()) };
 }
 
 function num(x) {
@@ -456,6 +523,7 @@ function activarAvisos() {
 /** Cada 10 minutos: deja calientes la app y sus memorias, así abre más rápido. */
 function mantenerDespierta() {
   try { CacheService.getScriptCache().remove("estado"); estado(); precios(); } catch (e) {}
+  try { revisarComprobantes(); } catch (e) { console.log("Comprobantes: " + e.message); }
 }
 
 /** Una entrada sin salida es un olvido si es de un día anterior y ya pasó la hora de corte, o si lleva más de 20 horas. */
@@ -1075,14 +1143,15 @@ function abrir(n) {
     zona.textContent = ""; zona.append(el("div", { className: "panel" }, el("p", { className: "hint", textContent: "Buscando tu retiro… puede tardar unos segundos." })));
     google.script.run.withSuccessHandler(function (r) {
       verRet.disabled = false; msg.hidden = true; zona.textContent = "";
-      if (!r.visible) { zona.append(el("div", { className: "panel" }, el("h4", { textContent: "Mi retiro de la semana" }), el("p", { className: "hint", textContent: "Los retiros de la semana todavía no están listos. Se publican cuando la tesorera termina de cargarlos." }))); return; }
-      if (r.error) { zona.append(el("div", { className: "panel" }, el("h4", { textContent: "Mi retiro de la semana" }), el("p", { className: "hint", textContent: r.error }))); return; }
+      var conComp = function () { comprobantes(n, pin, zona); };
+      if (!r.visible) { zona.append(el("div", { className: "panel" }, el("h4", { textContent: "Mi retiro de la semana" }), el("p", { className: "hint", textContent: "Los retiros de la semana todavía no están listos. Se publican cuando la tesorera termina de cargarlos." }))); conComp(); return; }
+      if (r.error) { zona.append(el("div", { className: "panel" }, el("h4", { textContent: "Mi retiro de la semana" }), el("p", { className: "hint", textContent: r.error }))); conComp(); return; }
       var p = el("div", { className: "panel" }, el("h4", { textContent: "Mi retiro de la semana" })), t = el("table");
       r.lineas.forEach(function (x) {
         if (x.total) { p.append(t); p.append(el("div", { className: "total" }, el("span", { textContent: "Total" }), el("b", { textContent: x.monto }))); t = el("table"); return; }
         var tr = t.insertRow(); tr.append(el("td", { textContent: x.concepto }), el("td", { className: "m", textContent: x.monto }));
       });
-      p.append(t); zona.append(p);
+      p.append(t); zona.append(p); conComp();
     }).withFailureHandler(function (err) { verRet.disabled = false; mostrar(err.message, true); }).misAdelantos(n, pin, "retiro");
   };
   verHoras.onclick = function () {
@@ -1139,6 +1208,32 @@ function abrir(n) {
   box.append(el("h3", { textContent: n }), hint, dots, teclas, acciones, msg,
     el("div", { className: "consultas" }, el("h2", { textContent: "Consultar (no marca nada)" }), el("div", { className: "two" }, verHoras, verAdel), verRet, verAvisos), zona, cerrarB);
   $("sheet").hidden = false;
+}
+
+/* Comprobantes de transferencia: Matías los sube a Drive (una carpeta por socio) y cada uno ve los suyos acá, con su PIN. */
+function comprobantes(n, pin, zona) {
+  google.script.run.withSuccessHandler(function (lista) {
+    if (!lista || !lista.length) return;
+    var p = el("div", { className: "panel" }, el("h4", { textContent: "Comprobante de transferencia" }));
+    var ver = el("div", { style: "display:grid;gap:10px" });
+    lista.forEach(function (c) {
+      var b = el("button", { type: "button", textContent: "🧾 " + c.fecha + " · " + c.archivo });
+      b.onclick = function () {
+        b.disabled = true; ver.textContent = ""; ver.append(el("p", { className: "hint", textContent: "Abriendo el comprobante…" }));
+        google.script.run.withSuccessHandler(function (f) {
+          b.disabled = false; ver.textContent = "";
+          var bin = atob(f.datos), bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          var url = URL.createObjectURL(new Blob([bytes], { type: f.mime }));
+          if (f.mime.indexOf("image/") === 0) ver.append(el("img", { src: url, alt: f.nombre, style: "width:100%;border-radius:12px" }));
+          ver.append(el("a", { href: url, download: f.nombre, target: "_blank", rel: "noopener", className: "hint", textContent: "Descargar " + f.nombre }));
+        }).withFailureHandler(function (err) { b.disabled = false; ver.textContent = ""; ver.append(el("p", { className: "hint", textContent: err.message })); })
+          .misAdelantos(n, pin, "comprobante:" + c.id);
+      };
+      p.append(b);
+    });
+    p.append(ver); zona.append(p);
+  }).withFailureHandler(function () {}).misAdelantos(n, pin, "comprobantes");
 }
 
 /* El GPS se prende apenas se abre la tarjeta de la persona: mientras pone el PIN ya va buscando,
