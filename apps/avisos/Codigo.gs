@@ -93,7 +93,7 @@ function avisosCelular() {
     const hc = libro.getSheetByName("COMPROBANTES");
     if (hc && hc.getLastRow() > 1) {
       const v = hc.getRange(2, 1, hc.getLastRow() - 1, 5).getDisplayValues(), porPersona = {};
-      v.forEach((r, i) => { if (String(r[1]).trim() && !String(r[4]).trim()) (porPersona[String(r[1]).trim()] = porPersona[String(r[1]).trim()] || []).push(i + 2); });
+      v.forEach((r, i) => { if (String(r[1]).trim() && String(r[1]).trim() !== "¿?" && !String(r[4]).trim()) (porPersona[String(r[1]).trim()] = porPersona[String(r[1]).trim()] || []).push(i + 2); });
       const cuando = Utilities.formatDate(new Date(), ZONA_AV, "dd/MM HH:mm");
       Object.keys(porPersona).forEach(n => {
         try {

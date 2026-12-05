@@ -34,7 +34,16 @@ let H;
 prueba("el programa no tiene errores de escritura", () => { new Function(fs.readFileSync(path.join(raiz, "apps/horarios-google/Codigo.gs"), "utf8")); });
 prueba("se puede cargar", () => {
   const src = fs.readFileSync(path.join(raiz, "apps/horarios-google/Codigo.gs"), "utf8");
-  H = new Function("Utilities", "LockService", src + "\nreturn { horaMal, minutosAntes, MIN_AFUERA_BLOQUEO, MIN_AFUERA_AVISO, duracion: typeof duracion === 'function' ? duracion : null, pausaAbierta, minutosPausa, cerrarPausaAlSalir, FORMULA_HORAS };")(Utilities, LockService);
+  H = new Function("Utilities", "LockService", src + "\nreturn { horaMal, minutosAntes, MIN_AFUERA_BLOQUEO, MIN_AFUERA_AVISO, duracion: typeof duracion === 'function' ? duracion : null, pausaAbierta, minutosPausa, cerrarPausaAlSalir, FORMULA_HORAS, socioDelArchivo };")(Utilities, LockService);
+});
+prueba("comprobantes: de quién es cada archivo por el nombre", () => {
+  const N = ["Alejandra", "Ana Julia", "Julia", "Luis", "Matías", "Mónica", "Luna"];
+  igual(H.socioDelArchivo("ALEJANDRA 05-12.pdf", N), "Alejandra");
+  igual(H.socioDelArchivo("Ana Julia transferencia.jpg", N), "Ana Julia");
+  igual(H.socioDelArchivo("julia_05-12.pdf", N), "Julia");
+  igual(H.socioDelArchivo("Comprobante Matias.pdf", N), "Matías");
+  igual(H.socioDelArchivo("LUISA.pdf", N), "", "no confunde Luisa con Luis");
+  igual(H.socioDelArchivo("MONICA y LUNA.pdf", N), "", "dos personas: no se sabe");
 });
 if (H) {
   const ahora = h => new Date(h + ":00-03:00");

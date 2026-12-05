@@ -311,16 +311,18 @@ function miRetiro(nombre, pin) {
 }
 
 /* ---------- comprobantes de transferencia ----------
- * Carpeta de Drive "Comprobantes de retiro" con una subcarpeta por socio (el nombre como en PERSONAL).
- * Matías arrastra el PDF o la foto a la carpeta de la persona. Cada 10 minutos se anotan en la hoja COMPROBANTES
- * (de ahí lee la app, y el programa de avisos le manda la notificación a esa persona y pone la fecha en "Avisado").
+ * Una carpeta de Drive "Comprobantes de retiro". Matías sube ahí los comprobantes; cada archivo tiene en el nombre
+ * a quién es (ej. "Alejandra 05-12.pdf"). Cada 10 minutos se anotan en la hoja COMPROBANTES: de ahí lee la app, y el
+ * programa de avisos le manda la notificación a esa persona y pone la fecha en "Avisado".
+ * Si el nombre del archivo no dice de quién es (o nombra a dos), queda "¿?" en Socio hasta que se lo renombre.
  */
 const DATO_CARPETA_COMP = "Carpeta de comprobantes (no tocar)";
 const ENC_COMP = ["Subido", "Socio", "Archivo", "Id", "Avisado"];
 
-/** Correr una vez desde el editor (Ejecutar): crea la carpeta, las subcarpetas y la hoja COMPROBANTES. Se puede volver a correr. */
+/** Correr una vez desde el editor (Ejecutar): crea la carpeta y la hoja COMPROBANTES. Se puede volver a correr. */
 function prepararComprobantes() {
   const carpeta = carpetaComprobantes(true);
+  hojaComprobantes();
   revisarComprobantes();
   return "Listo: " + carpeta.getUrl();
 }
@@ -340,20 +342,29 @@ function hojaComprobantes() {
   if (!h) { h = libro().insertSheet("COMPROBANTES"); h.getRange(1, 1, 1, ENC_COMP.length).setValues([ENC_COMP]).setFontWeight("bold"); h.setFrozenRows(1); }
   return h;
 }
-/** Crea la subcarpeta de quien no tenga y anota los archivos nuevos. Lo corre el reloj de 10 minutos. */
+/** De quién es un archivo según su nombre: el nombre de PERSONAL más largo que aparezca como palabra ("Ana Julia" gana a "Julia"). */
+function socioDelArchivo(archivo, nombres) {
+  const limpio = t => " " + String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
+  const a = limpio(archivo);
+  const hay = nombres.filter(n => a.indexOf(limpio(n)) >= 0).sort((x, y) => limpio(y).length - limpio(x).length);
+  // "Ana Julia" tapa a "Julia"; si quedan dos personas distintas, no se sabe de quién es
+  const quedan = hay.filter(n => !hay.some(m => m !== n && limpio(m).indexOf(limpio(n)) >= 0));
+  return quedan.length === 1 ? quedan[0] : "";
+}
+/** Anota los archivos nuevos de la carpeta y vuelve a probar los "¿?" (por si se renombraron). Lo corre el reloj de 10 minutos. */
 function revisarComprobantes() {
   const carpeta = carpetaComprobantes(false);
   if (!carpeta) return;
-  const subs = {}, it = carpeta.getFolders();
-  while (it.hasNext()) { const f = it.next(); subs[f.getName().trim()] = f; }
-  leerPersonal().filter(p => p.activo).forEach(p => { if (!subs[p.nombre]) subs[p.nombre] = carpeta.createFolder(p.nombre); });
+  const nombres = leerPersonal().map(p => p.nombre);
   const h = hojaComprobantes(), ya = {};
-  if (h.getLastRow() > 1) h.getRange(2, 4, h.getLastRow() - 1, 1).getDisplayValues().forEach(r => ya[r[0]] = true);
-  const nuevos = [];
-  Object.keys(subs).forEach(nombre => {
-    const fs = subs[nombre].getFiles();
-    while (fs.hasNext()) { const f = fs.next(); if (!ya[f.getId()]) nuevos.push([f.getDateCreated(), nombre, f.getName(), f.getId(), ""]); }
+  if (h.getLastRow() > 1) h.getRange(2, 1, h.getLastRow() - 1, 4).getValues().forEach((r, k) => {
+    ya[String(r[3])] = true;
+    if (String(r[1]).trim() === "¿?") {
+      try { const nom = DriveApp.getFileById(String(r[3])).getName(), s = socioDelArchivo(nom, nombres); if (s) h.getRange(k + 2, 2, 1, 2).setValues([[s, nom]]); } catch (e) {}
+    }
   });
+  const nuevos = [], fs = carpeta.getFiles();
+  while (fs.hasNext()) { const f = fs.next(); if (!ya[f.getId()]) nuevos.push([f.getDateCreated(), socioDelArchivo(f.getName(), nombres) || "¿?", f.getName(), f.getId(), ""]); }
   nuevos.sort((a, b) => a[0] - b[0]);
   if (nuevos.length) h.getRange(h.getLastRow() + 1, 1, nuevos.length, ENC_COMP.length).setValues(nuevos);
 }
