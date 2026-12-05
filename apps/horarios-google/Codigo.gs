@@ -320,8 +320,10 @@ const DATO_CARPETA_COMP = "Carpeta de comprobantes (no tocar)";
 const ENC_COMP = ["Subido", "Socio", "Archivo", "Id", "Avisado"];
 const DATO_OTROS_COMP = "Otros nombres en los comprobantes (ARCHIVO=Socio, separados por coma)";
 
-/** Correr una vez desde el editor (Ejecutar): crea la carpeta y la hoja COMPROBANTES. Se puede volver a correr. */
+/** Correr desde el editor (Ejecutar): pide todos los permisos que falten y prepara la hoja COMPROBANTES. Se puede volver a correr. */
 function prepararComprobantes() {
+  // Google ahora deja tildar permisos sueltos: esto vuelve a pedir TODOS los que usa la app (planillas, Drive, mail…).
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
   const carpeta = carpetaComprobantes(true);
   hojaComprobantes();
   revisarComprobantes();
