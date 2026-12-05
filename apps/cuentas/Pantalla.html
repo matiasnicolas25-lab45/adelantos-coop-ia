@@ -489,6 +489,7 @@ function datosCliente(c) {
 }
 
 /* ---------- facturas ---------- */
+var PAGOS = ["Contado", "Tarjeta de Débito", "Tarjeta de Crédito", "Cuenta Corriente", "Cheque", "Transferencia Bancaria", "Otra", "Otros medios de pago electrónico"];
 function formFactura(tipo, c) {
   var B = $("box"), total = c ? consumos(c).reduce(function (s, m) { return s + m.importe; }, 0) : 0;
   var detalle = "Servicio gastronómico";
@@ -499,8 +500,15 @@ function formFactura(tipo, c) {
     '<p class="nota" id="desglose"></p>' +
     '<label>Producto / servicio <small>Si el cliente pide otra cosa, cambialo acá</small><input id="fDet" value="' + esc(detalle) + '"></label>' +
     '<label>WhatsApp del cliente <small>Opcional, para mandarle la factura. Ej: 341 5123456</small><input id="fWa" type="tel" value="' + esc(c && c.wa ? c.wa.replace(/^549/, "") : "") + '"></label>' +
+    '<label>¿Cómo pagó? <small>Sale en la factura como condición de venta</small></label><div class="chips" id="fPago"></div>' +
     '<button class="solo" id="bRev">Revisar factura</button>';
   $("x").onclick = function () { if (c) abrir(c); else cerrar(); };
+  var pago = c ? "Cuenta Corriente" : "Contado";
+  PAGOS.forEach(function (x) {
+    var b = document.createElement("button"); b.type = "button"; b.className = "chip" + (x === pago ? " sel" : ""); b.textContent = x;
+    b.onclick = function () { pago = x; Array.prototype.forEach.call($("fPago").children, function (y) { y.classList.toggle("sel", y === b); }); };
+    $("fPago").appendChild(b);
+  });
   function elegir(t) {
     tipo = t; $("tA").classList.toggle("sel", t === "A"); $("tB").classList.toggle("sel", t === "B");
     var k = $("campos");
@@ -547,7 +555,7 @@ function formFactura(tipo, c) {
   $("fTot").oninput = desg; desg();
   $("bRev").onclick = function () {
     var f = { codigo: c ? c.codigo : "", tipo: tipo, total: numTot(), cond: $("fCond").value, detalle: $("fDet").value, wa: $("fWa").value,
-      nombre: $("fNom") ? $("fNom").value : "", docTipo: tipo === "A" ? "80" : $("fDocTipo").value, docNro: $("fDoc") ? $("fDoc").value : "", domicilio: $("fDom") ? $("fDom").value : "" };
+      nombre: $("fNom") ? $("fNom").value : "", docTipo: tipo === "A" ? "80" : $("fDocTipo").value, docNro: $("fDoc") ? $("fDoc").value : "", domicilio: $("fDom") ? $("fDom").value : "", venta: pago };
     if (tipo === "B" && f.docTipo === "99") { f.nombre = "Consumidor final"; f.docNro = ""; }
     if (!f.total) return alerta("Poné el importe total.");
     confirmar(f, c);
@@ -559,7 +567,7 @@ function confirmar(f, c) {
   var doc = f.docTipo === "80" ? "CUIT " + f.docNro : f.docTipo === "96" ? "DNI " + f.docNro : "Sin identificar";
   B.innerHTML = '<div class="top"><div><h3>¿Hacemos la factura ' + f.tipo + '?</h3><div class="sub">Revisá todo antes de confirmar</div></div><button class="close" id="x">Volver</button></div>' +
     '<div class="resumen"><div><span>Para</span><b>' + esc(f.nombre || "Consumidor final") + '</b></div><div><span>Documento</span><b>' + esc(doc) + '</b></div>' +
-    '<div><span>Condición IVA</span><b>' + conds[f.cond] + '</b></div><div><span>Neto</span><b>' + pesos2(n) + '</b></div><div><span>IVA 21%</span><b>' + pesos2(iva) + '</b></div>' +
+    '<div><span>Condición IVA</span><b>' + conds[f.cond] + '</b></div><div><span>Pago</span><b>' + esc(f.venta) + '</b></div><div><span>Neto</span><b>' + pesos2(n) + '</b></div><div><span>IVA 21%</span><b>' + pesos2(iva) + '</b></div>' +
     '<div><span>Total</span><b class="grande">' + pesos2(f.total) + '</b></div></div>' +
     '<p class="aviso">Una factura no se puede borrar. Si sale con un error, se anula con una nota de crédito.</p>' +
     '<button class="solo rojo" id="bOk">Confirmar y hacer la factura</button>';

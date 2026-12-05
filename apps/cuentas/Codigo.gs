@@ -764,6 +764,9 @@ function facturar(token, f) {
     if (docTipo === "96" && !(docNro.length >= 7 && docNro.length <= 8)) throw new Error("El DNI tiene que tener 7 u 8 números.");
     if (docTipo !== "80" && docTipo !== "96") { docTipo = "99"; docNro = "0"; }
   }
+  // Condición de venta (como en Comprobantes en línea). Sale impresa en la factura; si no viene, "Otra" como antes.
+  const PAGOS = ["Contado", "Tarjeta de Débito", "Tarjeta de Crédito", "Cuenta Corriente", "Cheque", "Transferencia Bancaria", "Otra", "Otros medios de pago electrónico"];
+  const venta = PAGOS.indexOf(String(f.venta || "")) >= 0 ? String(f.venta) : "Otra";
   const waFac = String(f.wa || "").trim() ? normalizarWa(f.wa) : "";
   if (String(f.wa || "").trim() && !waFac) throw new Error("Ese WhatsApp no parece válido. Ponelo con característica, por ejemplo 341 5123456, o dejalo vacío.");
   const neto = dosDec(total / 1.21), iva = dosDec(total - neto);
@@ -807,13 +810,13 @@ function facturar(token, f) {
       vto.slice(6, 8) + "/" + vto.slice(4, 6) + "/" + vto.slice(0, 4), String(f.detalle || "") + (f.domicilio ? " · Domicilio: " + f.domicilio : ""), "", waFac]);
     const filaFac = sh.getLastRow();
     if (docTipo === "80" && !filas("CUIT").some(r => String(r[1]).replace(/\D/g, "") === docNro)) hoja("CUIT").appendRow([receptor + " " + docNro, docNro, "OK (agregado por una factura)"]);
-    registrar(yo.nombre, "Hizo la factura " + f.tipo + " " + numero, receptor, "$" + fmt(total) + " · CAE " + cae);
+    registrar(yo.nombre, "Hizo la factura " + f.tipo + " " + numero, receptor, "$" + fmt(total) + " · CAE " + cae + " · Pago: " + venta);
     if (sinOpc) registrar(yo.nombre, "Factura " + numero + " SIN el dato adicional (Excepción cómputo IVA): ARCA no lo aceptó", receptor, sinOpc);
     let pdf = "", errPdf = "";
     try {
       pdf = facturaPdf({ tipo: f.tipo, n: n, fecha: new Date(), docTipo: docTipo, docNro: docNro, nombre: receptor, domicilio: f.domicilio || "",
         cond: cond, neto: neto, iva: iva, total: total, cae: cae, vto: vto, detalle: f.detalle, desde: desde, hasta: hasta, vtoPago: hoy,
-        venta: "Otra" });
+        venta: venta });
       sh.getRange(filaFac, 16).setValue(pdf);
     } catch (e) { errPdf = "La factura está hecha en ARCA, pero no se pudo armar el PDF: " + e.message; }
     return { numero: numero, cae: cae, vence: vto.slice(6, 8) + "/" + vto.slice(4, 6) + "/" + vto.slice(0, 4), total: total, neto: neto, iva: iva, tipo: f.tipo, pdf: pdf, errPdf: errPdf, wa: waFac };
@@ -4189,6 +4192,7 @@ function datosCliente(c) {
 }
 
 /* ---------- facturas ---------- */
+var PAGOS = ["Contado", "Tarjeta de Débito", "Tarjeta de Crédito", "Cuenta Corriente", "Cheque", "Transferencia Bancaria", "Otra", "Otros medios de pago electrónico"];
 function formFactura(tipo, c) {
   var B = $("box"), total = c ? consumos(c).reduce(function (s, m) { return s + m.importe; }, 0) : 0;
   var detalle = "Servicio gastronómico";
@@ -4199,8 +4203,15 @@ function formFactura(tipo, c) {
     '<p class="nota" id="desglose"></p>' +
     '<label>Producto / servicio <small>Si el cliente pide otra cosa, cambialo acá</small><input id="fDet" value="' + esc(detalle) + '"></label>' +
     '<label>WhatsApp del cliente <small>Opcional, para mandarle la factura. Ej: 341 5123456</small><input id="fWa" type="tel" value="' + esc(c && c.wa ? c.wa.replace(/^549/, "") : "") + '"></label>' +
+    '<label>¿Cómo pagó? <small>Sale en la factura como condición de venta</small></label><div class="chips" id="fPago"></div>' +
     '<button class="solo" id="bRev">Revisar factura</button>';
   $("x").onclick = function () { if (c) abrir(c); else cerrar(); };
+  var pago = c ? "Cuenta Corriente" : "Contado";
+  PAGOS.forEach(function (x) {
+    var b = document.createElement("button"); b.type = "button"; b.className = "chip" + (x === pago ? " sel" : ""); b.textContent = x;
+    b.onclick = function () { pago = x; Array.prototype.forEach.call($("fPago").children, function (y) { y.classList.toggle("sel", y === b); }); };
+    $("fPago").appendChild(b);
+  });
   function elegir(t) {
     tipo = t; $("tA").classList.toggle("sel", t === "A"); $("tB").classList.toggle("sel", t === "B");
     var k = $("campos");
@@ -4247,7 +4258,7 @@ function formFactura(tipo, c) {
   $("fTot").oninput = desg; desg();
   $("bRev").onclick = function () {
     var f = { codigo: c ? c.codigo : "", tipo: tipo, total: numTot(), cond: $("fCond").value, detalle: $("fDet").value, wa: $("fWa").value,
-      nombre: $("fNom") ? $("fNom").value : "", docTipo: tipo === "A" ? "80" : $("fDocTipo").value, docNro: $("fDoc") ? $("fDoc").value : "", domicilio: $("fDom") ? $("fDom").value : "" };
+      nombre: $("fNom") ? $("fNom").value : "", docTipo: tipo === "A" ? "80" : $("fDocTipo").value, docNro: $("fDoc") ? $("fDoc").value : "", domicilio: $("fDom") ? $("fDom").value : "", venta: pago };
     if (tipo === "B" && f.docTipo === "99") { f.nombre = "Consumidor final"; f.docNro = ""; }
     if (!f.total) return alerta("Poné el importe total.");
     confirmar(f, c);
@@ -4259,7 +4270,7 @@ function confirmar(f, c) {
   var doc = f.docTipo === "80" ? "CUIT " + f.docNro : f.docTipo === "96" ? "DNI " + f.docNro : "Sin identificar";
   B.innerHTML = '<div class="top"><div><h3>¿Hacemos la factura ' + f.tipo + '?</h3><div class="sub">Revisá todo antes de confirmar</div></div><button class="close" id="x">Volver</button></div>' +
     '<div class="resumen"><div><span>Para</span><b>' + esc(f.nombre || "Consumidor final") + '</b></div><div><span>Documento</span><b>' + esc(doc) + '</b></div>' +
-    '<div><span>Condición IVA</span><b>' + conds[f.cond] + '</b></div><div><span>Neto</span><b>' + pesos2(n) + '</b></div><div><span>IVA 21%</span><b>' + pesos2(iva) + '</b></div>' +
+    '<div><span>Condición IVA</span><b>' + conds[f.cond] + '</b></div><div><span>Pago</span><b>' + esc(f.venta) + '</b></div><div><span>Neto</span><b>' + pesos2(n) + '</b></div><div><span>IVA 21%</span><b>' + pesos2(iva) + '</b></div>' +
     '<div><span>Total</span><b class="grande">' + pesos2(f.total) + '</b></div></div>' +
     '<p class="aviso">Una factura no se puede borrar. Si sale con un error, se anula con una nota de crédito.</p>' +
     '<button class="solo rojo" id="bOk">Confirmar y hacer la factura</button>';

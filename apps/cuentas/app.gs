@@ -583,6 +583,9 @@ function facturar(token, f) {
     if (docTipo === "96" && !(docNro.length >= 7 && docNro.length <= 8)) throw new Error("El DNI tiene que tener 7 u 8 números.");
     if (docTipo !== "80" && docTipo !== "96") { docTipo = "99"; docNro = "0"; }
   }
+  // Condición de venta (como en Comprobantes en línea). Sale impresa en la factura; si no viene, "Otra" como antes.
+  const PAGOS = ["Contado", "Tarjeta de Débito", "Tarjeta de Crédito", "Cuenta Corriente", "Cheque", "Transferencia Bancaria", "Otra", "Otros medios de pago electrónico"];
+  const venta = PAGOS.indexOf(String(f.venta || "")) >= 0 ? String(f.venta) : "Otra";
   const waFac = String(f.wa || "").trim() ? normalizarWa(f.wa) : "";
   if (String(f.wa || "").trim() && !waFac) throw new Error("Ese WhatsApp no parece válido. Ponelo con característica, por ejemplo 341 5123456, o dejalo vacío.");
   const neto = dosDec(total / 1.21), iva = dosDec(total - neto);
@@ -626,13 +629,13 @@ function facturar(token, f) {
       vto.slice(6, 8) + "/" + vto.slice(4, 6) + "/" + vto.slice(0, 4), String(f.detalle || "") + (f.domicilio ? " · Domicilio: " + f.domicilio : ""), "", waFac]);
     const filaFac = sh.getLastRow();
     if (docTipo === "80" && !filas("CUIT").some(r => String(r[1]).replace(/\D/g, "") === docNro)) hoja("CUIT").appendRow([receptor + " " + docNro, docNro, "OK (agregado por una factura)"]);
-    registrar(yo.nombre, "Hizo la factura " + f.tipo + " " + numero, receptor, "$" + fmt(total) + " · CAE " + cae);
+    registrar(yo.nombre, "Hizo la factura " + f.tipo + " " + numero, receptor, "$" + fmt(total) + " · CAE " + cae + " · Pago: " + venta);
     if (sinOpc) registrar(yo.nombre, "Factura " + numero + " SIN el dato adicional (Excepción cómputo IVA): ARCA no lo aceptó", receptor, sinOpc);
     let pdf = "", errPdf = "";
     try {
       pdf = facturaPdf({ tipo: f.tipo, n: n, fecha: new Date(), docTipo: docTipo, docNro: docNro, nombre: receptor, domicilio: f.domicilio || "",
         cond: cond, neto: neto, iva: iva, total: total, cae: cae, vto: vto, detalle: f.detalle, desde: desde, hasta: hasta, vtoPago: hoy,
-        venta: "Otra" });
+        venta: venta });
       sh.getRange(filaFac, 16).setValue(pdf);
     } catch (e) { errPdf = "La factura está hecha en ARCA, pero no se pudo armar el PDF: " + e.message; }
     return { numero: numero, cae: cae, vence: vto.slice(6, 8) + "/" + vto.slice(4, 6) + "/" + vto.slice(0, 4), total: total, neto: neto, iva: iva, tipo: f.tipo, pdf: pdf, errPdf: errPdf, wa: waFac };
