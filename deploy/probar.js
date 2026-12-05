@@ -44,6 +44,11 @@ prueba("comprobantes: de quién es cada archivo por el nombre", () => {
   igual(H.socioDelArchivo("Comprobante Matias.pdf", N), "Matías");
   igual(H.socioDelArchivo("LUISA.pdf", N), "", "no confunde Luisa con Luis");
   igual(H.socioDelArchivo("MONICA y LUNA.pdf", N), "", "dos personas: no se sabe");
+  const O = { MATI: "Matías", BRIAN: "Braian", ANA: "Ana Julia" };
+  igual(H.socioDelArchivo("MATI.pdf", N, O), "Matías");
+  igual(H.socioDelArchivo("ANA.pdf", N, O), "Ana Julia");
+  igual(H.socioDelArchivo("ANA JULIA.pdf", N, O), "Ana Julia");
+  igual(H.socioDelArchivo("JULIA.pdf", N, O), "Julia");
 });
 if (H) {
   const ahora = h => new Date(h + ":00-03:00");

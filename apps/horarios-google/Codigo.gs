@@ -311,13 +311,14 @@ function miRetiro(nombre, pin) {
 }
 
 /* ---------- comprobantes de transferencia ----------
- * Una carpeta de Drive "Comprobantes de retiro". Matías sube ahí los comprobantes; cada archivo tiene en el nombre
- * a quién es (ej. "Alejandra 05-12.pdf"). Cada 10 minutos se anotan en la hoja COMPROBANTES: de ahí lee la app, y el
+ * Una carpeta de Drive "Comprobantes de retiros" (la creó Matías; su id va en CONFIG). Belén o Matías suben ahí los comprobantes; cada archivo tiene en el nombre
+ * a quién es (ej. "ALEJANDRA.pdf"; apodos como "MATI" van en CONFIG "Otros nombres en los comprobantes"). Cada 10 minutos se anotan en la hoja COMPROBANTES: de ahí lee la app, y el
  * programa de avisos le manda la notificación a esa persona y pone la fecha en "Avisado".
  * Si el nombre del archivo no dice de quién es (o nombra a dos), queda "¿?" en Socio hasta que se lo renombre.
  */
 const DATO_CARPETA_COMP = "Carpeta de comprobantes (no tocar)";
 const ENC_COMP = ["Subido", "Socio", "Archivo", "Id", "Avisado"];
+const DATO_OTROS_COMP = "Otros nombres en los comprobantes (ARCHIVO=Socio, separados por coma)";
 
 /** Correr una vez desde el editor (Ejecutar): crea la carpeta y la hoja COMPROBANTES. Se puede volver a correr. */
 function prepararComprobantes() {
@@ -342,29 +343,38 @@ function hojaComprobantes() {
   if (!h) { h = libro().insertSheet("COMPROBANTES"); h.getRange(1, 1, 1, ENC_COMP.length).setValues([ENC_COMP]).setFontWeight("bold"); h.setFrozenRows(1); }
   return h;
 }
-/** De quién es un archivo según su nombre: el nombre de PERSONAL más largo que aparezca como palabra ("Ana Julia" gana a "Julia"). */
-function socioDelArchivo(archivo, nombres) {
+/** De quién es un archivo según su nombre: el nombre de PERSONAL (u otro nombre de CONFIG) que aparezca como palabra.
+ *  "Ana Julia" tapa a "Julia"; si quedan dos personas distintas, no se sabe. `otros` = {"MATI": "Matías", …}. */
+function socioDelArchivo(archivo, nombres, otros) {
   const limpio = t => " " + String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
-  const a = limpio(archivo);
-  const hay = nombres.filter(n => a.indexOf(limpio(n)) >= 0).sort((x, y) => limpio(y).length - limpio(x).length);
-  // "Ana Julia" tapa a "Julia"; si quedan dos personas distintas, no se sabe de quién es
-  const quedan = hay.filter(n => !hay.some(m => m !== n && limpio(m).indexOf(limpio(n)) >= 0));
-  return quedan.length === 1 ? quedan[0] : "";
+  const a = limpio(archivo), cand = nombres.map(n => ({ k: limpio(n), s: n }));
+  Object.keys(otros || {}).forEach(k => cand.push({ k: limpio(k), s: otros[k] }));
+  const hay = cand.filter(x => x.k.trim() && a.indexOf(x.k) >= 0);
+  const quedan = hay.filter(x => !hay.some(y => y !== x && y.k.length > x.k.length && y.k.indexOf(x.k) >= 0));
+  const socios = quedan.map(x => x.s).filter((s, i, l) => l.indexOf(s) === i);
+  return socios.length === 1 ? socios[0] : "";
+}
+/** CONFIG "Otros nombres en los comprobantes": "MATI=Matías, BRIAN=Braian" → {MATI: "Matías", BRIAN: "Braian"}. */
+function otrosNombresComp() {
+  const v = libro().getSheetByName("CONFIG").getRange("A1:B40").getDisplayValues().find(r => String(r[0]).trim() === DATO_OTROS_COMP);
+  const out = {};
+  String(v ? v[1] : "").split(",").forEach(par => { const k = par.split("="); if (k.length === 2 && k[0].trim() && k[1].trim()) out[k[0].trim()] = k[1].trim(); });
+  return out;
 }
 /** Anota los archivos nuevos de la carpeta y vuelve a probar los "¿?" (por si se renombraron). Lo corre el reloj de 10 minutos. */
 function revisarComprobantes() {
   const carpeta = carpetaComprobantes(false);
   if (!carpeta) return;
-  const nombres = leerPersonal().map(p => p.nombre);
+  const nombres = leerPersonal().map(p => p.nombre), otros = otrosNombresComp();
   const h = hojaComprobantes(), ya = {};
   if (h.getLastRow() > 1) h.getRange(2, 1, h.getLastRow() - 1, 4).getValues().forEach((r, k) => {
     ya[String(r[3])] = true;
     if (String(r[1]).trim() === "¿?") {
-      try { const nom = DriveApp.getFileById(String(r[3])).getName(), s = socioDelArchivo(nom, nombres); if (s) h.getRange(k + 2, 2, 1, 2).setValues([[s, nom]]); } catch (e) {}
+      try { const nom = DriveApp.getFileById(String(r[3])).getName(), s = socioDelArchivo(nom, nombres, otros); if (s) h.getRange(k + 2, 2, 1, 2).setValues([[s, nom]]); } catch (e) {}
     }
   });
   const nuevos = [], fs = carpeta.getFiles();
-  while (fs.hasNext()) { const f = fs.next(); if (!ya[f.getId()]) nuevos.push([f.getDateCreated(), socioDelArchivo(f.getName(), nombres) || "¿?", f.getName(), f.getId(), ""]); }
+  while (fs.hasNext()) { const f = fs.next(); if (!ya[f.getId()]) nuevos.push([f.getDateCreated(), socioDelArchivo(f.getName(), nombres, otros) || "¿?", f.getName(), f.getId(), ""]); }
   nuevos.sort((a, b) => a[0] - b[0]);
   if (nuevos.length) h.getRange(h.getLastRow() + 1, 1, nuevos.length, ENC_COMP.length).setValues(nuevos);
 }
