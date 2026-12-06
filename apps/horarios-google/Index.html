@@ -68,6 +68,8 @@
   .consultas { display: grid; gap: 8px; margin-top: 10px; padding-top: 14px; border-top: 1px dashed var(--line); }
   .consultas button { font: 600 15px var(--f-body); padding: 14px 8px; border: 0; border-radius: 14px; background: var(--info); color: var(--info-ink); cursor: pointer; }
   .consultas button:disabled { opacity: .4; }
+  .b-comp { font: 600 15px var(--f-body); padding: 14px 8px; border: 0; border-radius: 14px; background: var(--info); color: var(--info-ink); cursor: pointer; width: 100%; }
+  .b-comp:disabled { opacity: .4; }
   .ghost { font: 600 14px var(--f-body); padding: 12px 8px; border-radius: 14px; border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; }
   .close { font: 600 15px var(--f-body); background: none; border: 0; color: var(--muted); cursor: pointer; padding: 6px; }
   .msg { padding: 12px; border-radius: 12px; background: var(--in-bg); font-weight: 600; }
@@ -477,7 +479,7 @@ function comprobantes(n, pin, zona) {
     var p = el("div", { className: "panel" }, el("h4", { textContent: "Comprobante de transferencia" }));
     var ver = el("div", { style: "display:grid;gap:10px" });
     lista.forEach(function (c) {
-      var b = el("button", { type: "button", textContent: "🧾 " + c.fecha + " · " + c.archivo });
+      var b = el("button", { type: "button", className: "b-comp", textContent: "🧾 Ver comprobante del " + c.fecha });
       b.onclick = function () {
         b.disabled = true; ver.textContent = ""; ver.append(el("p", { className: "hint", textContent: "Abriendo el comprobante…" }));
         google.script.run.withSuccessHandler(function (f) {
