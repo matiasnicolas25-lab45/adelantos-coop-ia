@@ -324,7 +324,10 @@ const DATO_OTROS_COMP = "Otros nombres en los comprobantes (ARCHIVO=Socio, separ
 function prepararComprobantes() {
   // Google ahora deja tildar permisos sueltos: esto vuelve a pedir TODOS los que usa la app (planillas, Drive, mail…).
   ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
+  // prueba real de cada permiso que usa la app (si alguno falta, el error lo dice acá)
+  console.log("Planillas: " + SpreadsheetApp.openById(PROPORCIONALES_ID).getName() + " / " + SpreadsheetApp.openById(ADELANTOS_ID).getName() + " ✓");
   const carpeta = carpetaComprobantes(true);
+  console.log("Drive: " + carpeta.getName() + " ✓");
   hojaComprobantes();
   revisarComprobantes();
   return "Listo: " + carpeta.getUrl();
