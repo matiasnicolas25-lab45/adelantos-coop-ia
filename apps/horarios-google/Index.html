@@ -479,16 +479,18 @@ function comprobantes(n, pin, zona) {
     var p = el("div", { className: "panel" }, el("h4", { textContent: "Comprobante de transferencia" }));
     var ver = el("div", { style: "display:grid;gap:10px" });
     lista.forEach(function (c) {
-      var b = el("button", { type: "button", className: "b-comp", textContent: "🧾 Ver comprobante del " + c.fecha });
+      var b = el("button", { type: "button", className: "b-comp", textContent: "🧾 Descargar comprobante del " + c.fecha });
       b.onclick = function () {
-        b.disabled = true; ver.textContent = ""; ver.append(el("p", { className: "hint", textContent: "Abriendo el comprobante…" }));
+        b.disabled = true; ver.textContent = ""; ver.append(el("p", { className: "hint", textContent: "Descargando el comprobante…" }));
         google.script.run.withSuccessHandler(function (f) {
           b.disabled = false; ver.textContent = "";
           var bin = atob(f.datos), bytes = new Uint8Array(bin.length);
           for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
           var url = URL.createObjectURL(new Blob([bytes], { type: f.mime }));
           if (f.mime.indexOf("image/") === 0) ver.append(el("img", { src: url, alt: f.nombre, style: "width:100%;border-radius:12px" }));
-          ver.append(el("a", { href: url, download: f.nombre, target: "_blank", rel: "noopener", className: "hint", textContent: "Descargar " + f.nombre }));
+          var link = el("a", { href: url, download: f.nombre, target: "_blank", rel: "noopener", className: "hint", textContent: "Si no se descargó, tocá acá: " + f.nombre });
+          ver.append(link);
+          try { link.click(); } catch (e) {}   // se descarga solo al tocar el botón
         }).withFailureHandler(function (err) { b.disabled = false; ver.textContent = ""; ver.append(el("p", { className: "hint", textContent: err.message })); })
           .misAdelantos(n, pin, "comprobante:" + c.id);
       };
