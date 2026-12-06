@@ -258,7 +258,7 @@ function misAdelantos(nombre, pin, que) {
   if (!hoja) return { visible: true, error: "No encuentro tu pestaña en la planilla de adelantos." };
   // Solo las últimas 120 filas: la semana actual siempre está al final y leer toda la pestaña tarda.
   const ultima = hoja.getLastRow(), desdeFila = Math.max(1, ultima - 119);
-  const rango = hoja.getRange(desdeFila, 1, ultima - desdeFila + 1, 4);
+  const rango = hoja.getRange(desdeFila, 1, ultima - desdeFila + 1, 5);   // E = saldo acumulado (si la pestaña lo tiene)
   const v = rango.getValues(), d = rango.getDisplayValues();
   let ini = -1;
   for (let i = 0; i < v.length; i++) if (/^semana del/i.test(String(d[i][0]).trim() || String(d[i][1]).trim())) ini = i;
@@ -273,7 +273,17 @@ function misAdelantos(nombre, pin, que) {
     if (debe) (/adelanto|efectivo/i.test(concepto) ? efectivo : consumos).push({ fecha, concepto, monto: debe });
     else if (haber) aFavor.push({ fecha, concepto, monto: haber });
   }
-  const total = [...efectivo, ...consumos].reduce((a, x) => a + x.monto, 0) - aFavor.reduce((a, x) => a + x.monto, 0);
+  let total = [...efectivo, ...consumos].reduce((a, x) => a + x.monto, 0) - aFavor.reduce((a, x) => a + x.monto, 0);
+  // Si la devolución de la semana no tapó todo lo de antes, queda un saldo que también se descuenta:
+  // sale de la columna E (saldo acumulado). Ej.: Moni 05/12, consumos $27.380 + saldo anterior $9.716 = $37.097.
+  let saldoFinal = null;
+  for (let i = ini; i < v.length; i++) if (String(d[i][4]).trim() !== "") saldoFinal = num(v[i][4]);
+  if (saldoFinal !== null) {
+    const saldoAnterior = Math.round((saldoFinal - total) * 100) / 100;
+    if (saldoAnterior >= 1) consumos.unshift({ fecha: "", concepto: "Saldo de la semana anterior", monto: saldoAnterior });
+    else if (saldoAnterior <= -1) aFavor.unshift({ fecha: "", concepto: "Saldo a favor de la semana anterior", monto: -saldoAnterior });
+    if (Math.abs(saldoAnterior) >= 1) total = saldoFinal;
+  }
   const out = { visible: true, semana, efectivo, consumos, aFavor, total, listas: LISTAS_PDF };
   try { cache.put(clave, JSON.stringify(out), 600); } catch (e) {}
   return out;
