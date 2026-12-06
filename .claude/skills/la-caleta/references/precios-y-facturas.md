@@ -1,5 +1,7 @@
 # Precios y facturas: detalle
 
+**Bebidas sin alcohol: todo es Coca-Cola** (gaseosas, aguas, Aquarius, Powerade, Schweppes, Cepita…; hoja COCA COLA de COSTOS RECETAS). No se compra otra marca. **La única excepción es la soda** (Bettamar). Nunca tomar el costo de una bebida de la lista de Cepro u otro mayorista (Mat, 06/12/2026: la Cepita chica se costeó mal con Cepro).
+
 ## Regla de carga (verificada contra facturas en agosto 2026)
 
 Las facturas traen precio de lista, precio con descuento comercial y neto sin IVA. La planilla guarda **el precio con IVA y con el descuento aplicado**, por unidad de uso. Se validó con nueve insumos de tres proveedores que coinciden al centavo (mostaza Savora, aceto, aceitunas negras, manteca y crema La Cabaña, alfajor Rasta, yerba Playadito, Gascón Cabernet Franc, mignón).
