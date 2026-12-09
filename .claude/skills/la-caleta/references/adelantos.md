@@ -81,7 +81,7 @@ Nombres exactos de pestaña (varios tienen espacio al final):
 - **Precio vigente el día que se lo llevó.** Si el precio sube después (boleta posterior), el aumento NO le aplica. Ej.: Franco muslo 20/10 a $7.000 (el aumento a $7.100 fue el 21/10); Ale pechuga 16/10 a $7.700 (no $7.900).
 - **Unidades por presentación** (lata, paquete, botella, caja): se cobran a precio de presentación, nunca por kilo. Una lata de choclo no pesa un kilo.
 - **Germar vs. Cepro:** el precio del proveedor donde se compró último.
-- **Facturas A son netas:** sumar 21% de IVA.
+- **Facturas A son netas:** sumar el IVA y los tributos que diga cada factura (21%, 10,5% u otro; percepciones, impuestos internos). Nunca suponer la alícuota.
 - **Desconfiar de montos que no cierran** (ej. una bolsa de masticables a $60.000 era un cero de más: $5.001,29 + IVA = $6.051,56). Si un mensaje viene con una línea repetida o un monto raro, preguntar antes de cargar.
 - Cada precio nuevo que aparezca (boleta, decisión de Mat) se carga en el momento en las dos planillas de precios.
 - **Si un precio cambió raro entre una lista y otra (sube o baja más de ~10%), mirar la factura antes de preguntar** y llevarle a Mat la respuesta, no las dos opciones. Error del 19-26/11/2026: la crema Cremac figuró a $8.061,26 con el IVA sumado dos veces; el precio real salía de la factura de Drovandi. **La crema Cremac se compra a Drovandi** (COSTOS RECETAS, hoja GASTROINSUMOS), no a Unión.

@@ -8,7 +8,7 @@ Las facturas traen precio de lista, precio con descuento comercial y neto sin IV
 
 Cognac y cervezas incluyen impuestos internos tal como factura el proveedor. El pescado es exento de IVA.
 
-**Panificados (Nunzio: medialunas) van con IVA 10,5%, no 21%.** Factura Nunzio 04/12/2026: caja x126 $66.000 neto + 10,5% = $72.930 (PAN ninoshka AC4) → $578,81 por medialuna. Mirá siempre la alícuota que dice la factura antes de sumar el IVA.
+**Panificados (Nunzio: medialunas) van con IVA 10,5%, no 21%.** Factura Nunzio 04/12/2026: caja x126 $66.000 neto + 10,5% = $72.930 (PAN ninoshka AC4) → $578,81 por medialuna. **Nunca supongas la alícuota:** el mismo proveedor a veces factura con 21% u otra, y a veces suma otros tributos (percepción de IIBB, impuestos internos, etc.). Tomá lo que dice cada factura: neto + IVA de esa factura + los demás tributos que traiga = costo. Si el total no cierra con lo que esperabas, avisale a Mat.
 
 ## Errores de formato que ya pasaron (no repetir)
 
