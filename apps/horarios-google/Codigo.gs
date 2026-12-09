@@ -37,7 +37,7 @@ const PERSONAL_INICIAL = [
 /* ---------------- web app ---------------- */
 
 /** Funciones que la pantalla puede pedir desde afuera de Google (página de La Caleta). Son las mismas que usa google.script.run. */
-const API = { estado: estado, marcar: marcar, guardarCelular: guardarCelular, misHoras: misHoras, misAdelantos: misAdelantos, precios: precios };
+const API = { estado: estado, marcar: marcar, guardarCelular: guardarCelular, misHoras: misHoras, misAdelantos: misAdelantos, precios: precios, permisos: permisos };
 
 function doGet(e) {
   if (e && e.parameter && e.parameter.pantalla) {   // la página de La Caleta pide la pantalla y la muestra ella misma
@@ -60,9 +60,71 @@ function doPost(e) {
     if (!f) throw new Error("Pedido desconocido.");
     r = { ok: true, valor: f.apply(null, Array.isArray(q.args) ? q.args : []) };
   } catch (err) {
-    r = { ok: false, error: String((err && err.message) || err) };
+    const msg = String((err && err.message) || err);
+    if (esErrorDePermiso(msg)) { try { avisarPermisos([msg]); } catch (e) {} }
+    r = { ok: false, error: esErrorDePermiso(msg) ? TEXTO_PERMISOS : msg };
   }
   return ContentService.createTextOutput(JSON.stringify(r)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* ---------------- permisos de Google ----------------
+ * Google a veces deja la app sin algún permiso (por ejemplo, si al autorizar quedó una casilla sin tildar).
+ * Entonces la app falla con "No tienes permiso para llamar a ...". Para que no agarre de sorpresa:
+ *  - revisarPermisos() prueba de verdad cada permiso que usa la app;
+ *  - cada 10 minutos (mantenerDespierta) se revisa y, si falta alguno, le llega un mail a Matías con los pasos;
+ *  - el socio ve un mensaje claro en vez del error de Google;
+ *  - después de cada publicación automática, GitHub pide "permisos" y avisa si hay que autorizar.
+ */
+const TEXTO_PERMISOS = "La app tiene un problema con los permisos de Google y no pudo hacer esto. Ya le avisamos a Matías. Probá de nuevo más tarde.";
+function esErrorDePermiso(msg) { return /no tienes permiso|you do not have permission|permisos necesarios|required permissions|autorizaci|authoriz/i.test(String(msg || "")); }
+
+/** Prueba cada permiso que usa la app. Devuelve la lista de lo que falta (vacía = todo bien). */
+function revisarPermisos() {
+  const faltan = [];
+  const probar = (nombre, fn) => { try { fn(); } catch (e) { faltan.push(nombre + " (" + String((e && e.message) || e).slice(0, 160) + ")"); } };
+  probar("Planillas", () => SpreadsheetApp.openById(PRECIOS_ID).getName());
+  probar("Drive", () => DriveApp.getFileById(PRECIOS_ID).getName());
+  probar("Mail", () => MailApp.getRemainingDailyQuota());
+  probar("Relojes de la app", () => ScriptApp.getProjectTriggers());
+  probar("Cuenta de mail", () => Session.getEffectiveUser().getEmail());
+  try {
+    if (ScriptApp.getAuthorizationInfo(ScriptApp.AuthMode.FULL).getAuthorizationStatus() === ScriptApp.AuthorizationStatus.REQUIRED && !faltan.length)
+      faltan.push("Google pide volver a autorizar la app");
+  } catch (e) {}
+  return faltan;
+}
+
+/** Lo que pide GitHub después de publicar: solo dice si está todo bien y qué falta (sin datos de nadie). */
+function permisos() {
+  const faltan = revisarPermisos();
+  return { ok: !faltan.length, faltan: faltan.map(f => f.split(" (")[0]) };
+}
+
+/** Mail a Matías con los pasos para autorizar. Como mucho uno cada 6 horas. */
+function avisarPermisos(faltan) {
+  const props = PropertiesService.getScriptProperties(), ultimo = Number(props.getProperty("aviso_permisos") || 0);
+  if (Date.now() - ultimo < 6 * 3600000) return;
+  props.setProperty("aviso_permisos", String(Date.now()));
+  const link = "https://script.google.com/home/projects/" + ScriptApp.getScriptId() + "/edit";
+  const html = "<p><b>A la app de horarios le falta un permiso de Google.</b> Mientras no se arregle, los socios pueden no poder marcar.</p>" +
+    "<p>Qué falla: " + faltan.map(f => String(f).replace(/</g, "&lt;")).join("<br>") + "</p>" +
+    "<p><b>Cómo arreglarlo (2 minutos, desde la compu):</b></p><ol>" +
+    "<li>Abrí <a href=\"" + link + "\">el programa de la app</a>.</li>" +
+    "<li>Arriba, en la lista de funciones, elegí <b>autorizar</b> y tocá <b>Ejecutar</b>.</li>" +
+    "<li>Revisar permisos → tu cuenta → Configuración avanzada → Ir a Horarios La Caleta.</li>" +
+    "<li>Tocá <b>Seleccionar todo</b> (que no quede ninguna casilla sin tildar) y Continuar.</li>" +
+    "<li>Abajo tiene que decir <b>Todos los permisos OK</b>.</li></ol>";
+  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), "⚠ La Caleta · la app de horarios necesita que la autorices", "Abrí este mail en un programa que muestre HTML.", { htmlBody: html, name: "La Caleta" });
+}
+
+/** Correr desde el editor (Ejecutar → autorizar) cuando Google pide permisos. Hay que tildar TODAS las casillas. */
+function autorizar() {
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
+  const faltan = revisarPermisos();
+  if (faltan.length) throw new Error("Todavía falta: " + faltan.join(" · ") + ". Volvé a ejecutar y tocá Seleccionar todo.");
+  PropertiesService.getScriptProperties().deleteProperty("aviso_permisos");
+  console.log("Todos los permisos OK ✓");
+  return "Todos los permisos OK";
 }
 
 /** Nombres y quién está adentro ahora (sin PIN ni valores). Se guarda 60 s; marcar lo borra. */
@@ -560,6 +622,7 @@ function activarAvisos() {
 function mantenerDespierta() {
   try { CacheService.getScriptCache().remove("estado"); estado(); precios(); } catch (e) {}
   try { revisarComprobantes(); } catch (e) { console.log("Comprobantes: " + e.message); }
+  try { const faltan = revisarPermisos(); if (faltan.length) avisarPermisos(faltan); } catch (e) { console.log("Permisos: " + e.message); }
 }
 
 /** Una entrada sin salida es un olvido si es de un día anterior y ya pasó la hora de corte, o si lleva más de 20 horas. */
@@ -943,6 +1006,8 @@ var PRECIOS = null, tipoPrecio = "todo", rubroPrecio = "";
 function guardarLocal(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 function leerLocal(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
 function $(id) { return document.getElementById(id); }
+/* Si Google dice que a la app le falta un permiso, el socio ve un mensaje claro en vez del error técnico. */
+function errTxt(err) { var m = String((err && err.message) || err || ""); return /no tienes permiso|you do not have permission|permisos necesarios|required permissions|autorizaci|authoriz/i.test(m) ? "La app tiene un problema con los permisos de Google y no pudo hacer esto. Ya le avisamos a Matías. Probá de nuevo más tarde." : m; }
 function pad2(n) { return String(n).padStart(2, "0"); }
 function hhmm(d) { return pad2(d.getHours()) + ":" + pad2(d.getMinutes()); }
 function el(t, p) { var e = document.createElement(t); Object.assign(e, p || {}); for (var i = 2; i < arguments.length; i++) e.append(arguments[i]); return e; }
@@ -1006,7 +1071,7 @@ function cargar() {
     estado = e; dibujar(); guardarLocal("lc_estado", e);
     if (primeraVez) { primeraVez = false; if (!PRECIOS) cargarPrecios(); }
   })
-    .withFailureHandler(function (err) { $("hint").hidden = false; $("hint").textContent = "No se pudo cargar: " + err.message; }).estado();
+    .withFailureHandler(function (err) { $("hint").hidden = false; $("hint").textContent = "No se pudo cargar: " + errTxt(err); }).estado();
 }
 function tarjeta(n) {
   var a = estado.abiertos[n], olv = olvidada(a);
@@ -1102,7 +1167,7 @@ function abrir(n) {
       if (!horaOk(hora.value)) { mostrar("Poné la hora en que saliste con 4 números, por ejemplo 16:00.", true); return; }
       guardar.disabled = true;
       google.script.run.withSuccessHandler(function (r) { if (r.ok) exito("Salida guardada a las " + hora.value, "Matías la va a revisar."); else { mostrar(r.texto, true); guardar.disabled = false; } })
-        .withFailureHandler(function (err) { mostrar(err.message, true); guardar.disabled = false; }).marcar(n, pin, "olvido", null, hora.value);
+        .withFailureHandler(function (err) { mostrar(errTxt(err), true); guardar.disabled = false; }).marcar(n, pin, "olvido", null, hora.value);
     };
     hint = el("p", { className: "warn", textContent: "Te olvidaste de marcar la salida del " + diaTxt(a.fecha) + " (entraste a las " + a.entrada + "). Poné tu PIN y la hora en que saliste." });
     acciones = el("div", { style: "display:grid;gap:10px" }, el("label", { className: "hint", htmlFor: "horaOlvido", textContent: "Hora de salida (4 números, ej. 16:00)" }), hora, guardar);
@@ -1119,7 +1184,7 @@ function abrir(n) {
         mostrar(r.texto, !r.ok);
         if (r.ok) { pideCel = false; cajaCel.hidden = true; estado.sinCel = (estado.sinCel || []).filter(function (x) { return x !== n; }); estado.sinPin = (estado.sinPin || []).filter(function (x) { return x !== n; }); }
         else guardarCel.disabled = false;
-      }).withFailureHandler(function (err) { mostrar(err.message, true); guardarCel.disabled = false; }).guardarCelular(n, pin, numero);
+      }).withFailureHandler(function (err) { mostrar(errTxt(err), true); guardarCel.disabled = false; }).guardarCelular(n, pin, numero);
     };
     cel.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); cel.blur(); guardarCel.click(); } });
     var bin = el("button", { type: "button", className: "b-in", textContent: "Entré", disabled: !!a });
@@ -1136,7 +1201,7 @@ function abrir(n) {
       google.script.run.withSuccessHandler(function (r) {
         if (!r.ok) { mostrar(r.texto, true); guardarAfuera.disabled = false; return; }
         exito("Salida guardada a las " + horaAfuera.value, "Como la cargaste a mano, Matías la va a revisar.");
-      }).withFailureHandler(function (err) { mostrar(err.message, true); guardarAfuera.disabled = false; }).marcar(n, pin, "out", posAfuera, horaAfuera.value, "");
+      }).withFailureHandler(function (err) { mostrar(errTxt(err), true); guardarAfuera.disabled = false; }).marcar(n, pin, "out", posAfuera, horaAfuera.value, "");
     };
     horaAfuera.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); horaAfuera.blur(); guardarAfuera.click(); } });
     var enviar = function (tipo, btn) {
@@ -1150,7 +1215,7 @@ function abrir(n) {
           if (!r.ok) { mostrar(r.texto, true); btn.disabled = false; return; }
           var partes = r.texto.split(". ");
           exito(partes[0].replace("¡Listo " + n + "! ", ""), partes.slice(1).join(". "), n);
-        }).withFailureHandler(function (err) { mostrar(err.message, true); btn.disabled = false; }).marcar(n, pin, tipo, pos, null, pideCel ? numero : "");
+        }).withFailureHandler(function (err) { mostrar(errTxt(err), true); btn.disabled = false; }).marcar(n, pin, tipo, pos, null, pideCel ? numero : "");
       });
     };
     bin.onclick = function () { enviar("in", bin); };
@@ -1164,7 +1229,7 @@ function abrir(n) {
         if (!r.ok) { mostrar(r.texto, true); bpausa.disabled = false; return; }
         var partes = r.texto.split(". ");
         exito(partes[0].replace("¡Listo " + n + "! ", ""), partes.slice(1).join(". "));
-      }).withFailureHandler(function (err) { mostrar(err.message, true); bpausa.disabled = false; }).marcar(n, pin, a && a.pausa ? "vuelvo" : "pausa", null, null, "");
+      }).withFailureHandler(function (err) { mostrar(errTxt(err), true); bpausa.disabled = false; }).marcar(n, pin, a && a.pausa ? "vuelvo" : "pausa", null, null, "");
     };
     acciones = el("div", { style: "display:grid;gap:14px" }, el("div", { className: "big" }, bin, bout), bpausa, cajaAfuera);
     var cajaCel = el("div", { style: "display:grid;gap:10px" },
@@ -1190,7 +1255,7 @@ function abrir(n) {
         var tr = t.insertRow(); tr.append(el("td", { textContent: x.concepto }), el("td", { className: "m", textContent: x.monto }));
       });
       p.append(t); zona.append(p); conComp();
-    }).withFailureHandler(function (err) { verRet.disabled = false; mostrar(err.message, true); }).misAdelantos(n, pin, "retiro");
+    }).withFailureHandler(function (err) { verRet.disabled = false; mostrar(errTxt(err), true); }).misAdelantos(n, pin, "retiro");
   };
   verHoras.onclick = function () {
     if (!pinOk()) return;
@@ -1206,7 +1271,7 @@ function abrir(n) {
       var tr = t.insertRow(); tr.className = "tot";
       tr.append(el("td"), el("td", { textContent: "Total de la semana" }), el("td", { className: "m", textContent: horasTxt(r.total) }));
       zona.textContent = ""; zona.append(el("div", { className: "panel" }, el("h4", { textContent: "Mis horas · semana de sábado a viernes" }), t));
-    }).withFailureHandler(function (err) { verHoras.disabled = false; mostrar(err.message, true); }).misHoras(n, pin);
+    }).withFailureHandler(function (err) { verHoras.disabled = false; mostrar(errTxt(err), true); }).misHoras(n, pin);
   };
   verAdel.onclick = function () {
     if (!pinOk()) return;
@@ -1230,7 +1295,7 @@ function abrir(n) {
       p.append(el("div", { className: "total" }, el("span", { textContent: "Total de la semana" }), el("b", { textContent: plata(r.total) })));
       p.append(el("p", { className: "hint" }, "Precios completos en PDF: ", el("a", { href: r.listas, target: "_blank", rel: "noopener", textContent: "abrir carpeta" })));
       zona.append(p);
-    }).withFailureHandler(function (err) { verAdel.disabled = false; mostrar(err.message, true); }).misAdelantos(n, pin);
+    }).withFailureHandler(function (err) { verAdel.disabled = false; mostrar(errTxt(err), true); }).misAdelantos(n, pin);
   };
 
   var cerrarB = el("button", { type: "button", className: "close", textContent: "Cerrar" }); cerrarB.onclick = cerrar;
@@ -1241,7 +1306,7 @@ function abrir(n) {
     verAvisos.disabled = true; mostrar("Activando avisos…", false);
     google.script.run.withSuccessHandler(function () {
       activarAvisosCelu(n, function (ok, texto) { mostrar(texto, !ok); verAvisos.disabled = false; if (ok) { verAvisos.textContent = "🔔 Avisos activados ✓"; guardarLocal("avisos-" + idAvisos(n), "si"); } });
-    }).withFailureHandler(function (err) { verAvisos.disabled = false; mostrar(err.message, true); }).misHoras(n, pin);
+    }).withFailureHandler(function (err) { verAvisos.disabled = false; mostrar(errTxt(err), true); }).misHoras(n, pin);
   };
   box.append(el("h3", { textContent: n }), hint, dots, teclas, acciones, msg,
     el("div", { className: "consultas" }, el("h2", { textContent: "Consultar (no marca nada)" }), el("div", { className: "two" }, verHoras, verAdel), verRet, verAvisos), zona, cerrarB);
@@ -1267,7 +1332,7 @@ function comprobantes(n, pin, zona) {
           var link = el("a", { href: url, download: f.nombre, target: "_blank", rel: "noopener", className: "hint", textContent: "Si no se descargó, tocá acá: " + f.nombre });
           ver.append(link);
           try { link.click(); } catch (e) {}   // se descarga solo al tocar el botón
-        }).withFailureHandler(function (err) { b.disabled = false; ver.textContent = ""; ver.append(el("p", { className: "hint", textContent: err.message })); })
+        }).withFailureHandler(function (err) { b.disabled = false; ver.textContent = ""; ver.append(el("p", { className: "hint", textContent: errTxt(err) })); })
           .misAdelantos(n, pin, "comprobante:" + c.id);
       };
       p.append(b);
@@ -1322,7 +1387,7 @@ function cargarPrecios() {
   var guardado = leerLocal("lc_precios2");
   if (guardado && !PRECIOS) usarPrecios(guardado);
   google.script.run.withSuccessHandler(function (r) { guardarLocal("lc_precios2", r); usarPrecios(r); })
-    .withFailureHandler(function (err) { if (!PRECIOS) $("notaPrecios").textContent = "No se pudieron cargar los precios: " + err.message; }).precios();
+    .withFailureHandler(function (err) { if (!PRECIOS) $("notaPrecios").textContent = "No se pudieron cargar los precios: " + errTxt(err); }).precios();
 }
 function dibujarRubros() {
   var box = $("rubros"); box.textContent = "";

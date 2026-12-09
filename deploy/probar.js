@@ -279,5 +279,40 @@ prueba("sin recargo 2,5 %: la pantalla no lo calcula y no deja sumarlo", () => {
   si(P.CONFIG.some(r => /^Sin recargo/.test(r[0]) && /COMISION/.test(r[1])), "no se agregó la fila de CONFIG");
 });
 
+console.log("Permisos de Google (lista fija)");
+{
+  // Si un programa con lista fija usa un servicio de Google que no está en la lista, no se publica:
+  // si se publicara, esa parte fallaría con "No tienes permiso para llamar a ...".
+  const SERVICIOS = [
+    [/\bSpreadsheetApp\./, "https://www.googleapis.com/auth/spreadsheets", "planillas"],
+    [/\bSpreadsheetApp\.getUi\b/, "https://www.googleapis.com/auth/script.container.ui", "menús y avisos en la planilla"],
+    [/\bDriveApp\./, "https://www.googleapis.com/auth/drive", "Drive"],
+    [/\bMailApp\./, "https://www.googleapis.com/auth/script.send_mail", "mandar mails"],
+    [/\bGmailApp\./, "https://mail.google.com/", "Gmail"],
+    [/\bSession\.get(Effective|Active)User\b/, "https://www.googleapis.com/auth/userinfo.email", "mail de la cuenta"],
+    [/\bScriptApp\.(newTrigger|getProjectTriggers|deleteTrigger)\b/, "https://www.googleapis.com/auth/script.scriptapp", "relojes (disparadores)"],
+    [/\bUrlFetchApp\./, "https://www.googleapis.com/auth/script.external_request", "pedidos a internet"],
+    [/\bDocumentApp\./, "https://www.googleapis.com/auth/documents", "documentos"],
+    [/\bCalendarApp\./, "https://www.googleapis.com/auth/calendar", "calendario"],
+  ];
+  const proyectos = JSON.parse(fs.readFileSync(path.join(raiz, "deploy/proyectos.json"), "utf8"));
+  Object.keys(proyectos).filter(k => k[0] !== "_" && proyectos[k].scopes).forEach(k => {
+    prueba(k + ": la lista de permisos cubre todo lo que usa el programa", () => {
+      const codigo = fs.readFileSync(path.join(raiz, proyectos[k].codigo), "utf8").split("const PANTALLA = `")[0];
+      const faltan = SERVICIOS.filter(s => s[0].test(codigo) && proyectos[k].scopes.indexOf(s[1]) < 0).map(s => s[2] + " (" + s[1] + ")");
+      si(!faltan.length, "agregar en deploy/proyectos.json → " + k + ".scopes: " + faltan.join(", ") + ". Después de publicar, Matías tiene que ejecutar 'autorizar'.");
+    });
+  });
+  prueba("horarios: tiene el control de permisos (mail a Matías y mensaje claro al socio)", () => {
+    const codigo = fs.readFileSync(path.join(raiz, "apps/horarios-google/Codigo.gs"), "utf8");
+    si(/function revisarPermisos\(/.test(codigo) && /function autorizar\(/.test(codigo) && /permisos: permisos/.test(codigo), "falta revisarPermisos / autorizar / permisos en la API");
+    si(/revisarPermisos\(\); if \(faltan\.length\) avisarPermisos/.test(codigo), "mantenerDespierta tiene que revisar los permisos cada 10 minutos");
+    const H = new Function(codigo.split("const PANTALLA = `")[0].replace(/^const /gm, "var ") + "\nreturn { esErrorDePermiso };")();
+    si(H.esErrorDePermiso("No tienes permiso para llamar a SpreadsheetApp.openById. Permisos necesarios: https://www.googleapis.com/auth/spreadsheets"), "no reconoce el error de tu captura");
+    si(H.esErrorDePermiso("You do not have permission to call SpreadsheetApp.openById. Required permissions: ..."), "no reconoce el error en inglés");
+    si(!H.esErrorDePermiso("PIN incorrecto."), "confunde un PIN mal puesto con un problema de permisos");
+  });
+}
+
 console.log("\n" + ok + " pruebas bien, " + fallas + " mal.");
 if (fallas) { console.log("NO SE PUBLICA: hay que arreglar lo que falló."); process.exit(1); }

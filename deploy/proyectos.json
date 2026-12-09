@@ -4,6 +4,15 @@
     "codigo": "apps/horarios-google/Codigo.gs",
     "scriptId": "179FWloV9sS966m5Hw0txZHqZRMZUjyccozy9SW6YATEPId5mJF6A3wVF",
     "deploymentId": "AKfycbwE-GsuQSuWV1dz8LhSAwIjbbUee5PL8Upl4-0bCuVJkecL7kzwfHM6HfpzoJqC8IRh",
+    "_scopes": "Lista FIJA de permisos de Google. Así Google no los recalcula en cada publicación ni pide autorizar de nuevo sin aviso. Si el programa empieza a usar otro servicio de Google, deploy/probar.js frena la publicación hasta agregarlo acá (y después Matías ejecuta 'autorizar').",
+    "scopes": [
+      "https://www.googleapis.com/auth/spreadsheets",
+      "https://www.googleapis.com/auth/script.container.ui",
+      "https://www.googleapis.com/auth/drive",
+      "https://www.googleapis.com/auth/script.send_mail",
+      "https://www.googleapis.com/auth/userinfo.email",
+      "https://www.googleapis.com/auth/script.scriptapp"
+    ],
     "webapp": {
       "executeAs": "USER_DEPLOYING",
       "access": "ANYONE_ANONYMOUS"

@@ -26,12 +26,29 @@ for app in $(jq -r 'keys[] | select(startswith("_") | not)' deploy/proyectos.jso
   else
     echo '{"timeZone":"America/Argentina/Buenos_Aires","runtimeVersion":"V8","exceptionLogging":"STACKDRIVER"}' > "$dir/appsscript.json"
   fi
+  # Lista fija de permisos (si el proyecto la tiene): Google no los recalcula en cada publicación.
+  if jq -e ".$app.scopes" deploy/proyectos.json >/dev/null; then
+    jq --argjson s "$(jq ".$app.scopes" deploy/proyectos.json)" '. + {oauthScopes: $s}' "$dir/appsscript.json" > "$dir/m.json" && mv "$dir/m.json" "$dir/appsscript.json"
+  fi
   echo "{\"scriptId\":\"$sid\",\"rootDir\":\"$dir\"}" > "$dir/.clasp.json"
   (cd "$dir" && timeout 180 clasp push --force < /dev/null)
   if [ -n "$dep" ]; then
     (cd "$dir" && timeout 180 clasp deploy --deploymentId "$dep" --description "auto $(date -u +%Y-%m-%d) ${GITHUB_SHA:0:7}" < /dev/null)
     echo "✅ $app subida y publicada."
+    # Después de publicar: si la app tiene el control de permisos, se le pregunta si está todo autorizado.
+    if grep -q "permisos: permisos" "$(jq -r ".$app.codigo" deploy/proyectos.json)"; then
+      url="https://script.google.com/macros/s/$dep/exec"
+      loc=$(curl -sS --max-time 60 -D - -o /dev/null -H "Content-Type: text/plain" --data '{"fn":"permisos","args":[]}' "$url" | tr -d '\r' | awk 'tolower($1)=="location:"{print $2}' || true)
+      resp=$(curl -sS --max-time 60 "${loc:-$url}" || true)
+      if echo "$resp" | jq -e '.ok == true and .valor.ok == true' >/dev/null 2>&1; then
+        echo "🔐 $app: permisos de Google OK."
+      else
+        echo "::error::$app: FALTA AUTORIZAR la app en Google. Abrí https://script.google.com/home/projects/$sid/edit, ejecutá 'autorizar' y tocá 'Seleccionar todo'. Respuesta: $(echo "$resp" | jq -c '.valor.faltan // .error // empty' 2>/dev/null || echo 'Google pide autorizar')"
+        permisos_mal=1
+      fi
+    fi
   else
     echo "✅ $app subida (no es app web, no hace falta publicar)."
   fi
 done
+if [ -n "${permisos_mal:-}" ]; then echo "⚠ Se publicó, pero falta autorizar (ver arriba)."; exit 1; fi
