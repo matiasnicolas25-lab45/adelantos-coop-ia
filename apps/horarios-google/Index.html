@@ -112,6 +112,70 @@
   .busca.compacta #tipos, .busca.compacta #rubros, .busca.compacta .cuenta { display: none; }
   #listaPrecios { scroll-margin-top: 80px; }
   .precio .val { grid-row: 1 / span 2; grid-column: 2; white-space: nowrap; font: 600 17px var(--f-body); font-variant-numeric: tabular-nums; }
+
+  /* ---------- Aviso al marcar (estilo "Halo Toast"): panel de vidrio con borde de color que brilla ---------- */
+  :root { --glass: rgba(255,255,255,.74); }
+  @media (prefers-color-scheme: dark) { :root { --glass: rgba(34,34,31,.74); } }
+  .avisos { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); width: min(440px, calc(100% - 24px)); z-index: 20; display: grid; gap: 8px; pointer-events: none; }
+  .aviso { --halo: #2fa36b; --halo-a: rgba(47,163,107,.20); --halo-b: rgba(47,163,107,.55);
+    pointer-events: auto; position: relative; overflow: hidden; display: grid; grid-template-columns: 36px 1fr 32px; gap: 12px; align-items: start;
+    padding: 14px 12px 17px 14px; border-radius: 18px; background: var(--glass); -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5);
+    border: 1.5px solid var(--halo); box-shadow: 0 0 0 4px var(--halo-a), 0 0 30px -4px var(--halo-b), 0 14px 34px -14px rgba(0,0,0,.45);
+    animation: avisoEntra .55s cubic-bezier(.2,1.35,.4,1) both; }
+  .aviso.mal { --halo: #d6453a; --halo-a: rgba(214,69,58,.20); --halo-b: rgba(214,69,58,.55); }
+  .aviso .ico { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--halo); color: #fff; font: 700 19px var(--f-body); box-shadow: 0 0 0 5px var(--halo-a); }
+  .aviso .tit { margin: 0; font: 20px/1.2 var(--f-display); padding-top: 6px; }
+  .aviso .det { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+  .aviso .x { width: 32px; height: 32px; border-radius: 50%; border: 0; background: transparent; color: var(--muted); font-size: 16px; cursor: pointer; }
+  .aviso .x:hover { background: var(--line); color: var(--ink); }
+  .aviso .barra { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--halo); transform-origin: left; animation: avisoBarra linear forwards; }
+  .aviso.sale { animation: avisoSale .3s ease-in forwards; }
+  @keyframes avisoEntra { from { transform: translateY(-130%) scale(.94); opacity: 0; } }
+  @keyframes avisoSale { to { transform: translateY(-40%) scale(.96); opacity: 0; } }
+  @keyframes avisoBarra { to { transform: scaleX(0); } }
+
+  /* ---------- Total de horas que rueda (estilo "Rolling Number", cuentakilómetros) ---------- */
+  .horas-hero { display: grid; gap: 2px; padding: 16px 18px; border-radius: 18px; background: var(--in-bg); border: 1px solid var(--line); }
+  .horas-hero small { font: 600 12px var(--f-body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .horas-hero .sub { font-size: 14px; color: var(--muted); }
+  .odo { display: inline-flex; align-items: flex-end; font: 52px/1.1 var(--f-display); color: var(--in); font-variant-numeric: tabular-nums; }
+  .odo .col { display: inline-block; width: .58em; height: 1.1em; overflow: hidden;
+    -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent); }
+  .odo .tira { display: flex; flex-direction: column; transition: transform 1.7s cubic-bezier(.22,1.28,.36,1); }
+  .odo .tira span { height: 1.1em; text-align: center; }
+  .odo .fijo { display: inline-block; }
+  .odo .unidad { font-size: .5em; margin: 0 0 .32em .18em; color: var(--muted); }
+
+  /* ---------- Tarjetas de adelantos y retiro (estilo "Shift Card") ---------- */
+  .shift { --tono: var(--info); border: 1px solid var(--line); border-radius: 22px; background: var(--card); overflow: hidden;
+    transition: box-shadow .4s, transform .4s cubic-bezier(.2,1.2,.4,1), border-color .4s; }
+  .shift.retiro { --tono: var(--in); }
+  .shift-cab { background: var(--card); display: grid; gap: 10px; width: 100%; text-align: left; font: inherit; color: var(--ink); border: 0; cursor: pointer; padding: 16px 16px 14px;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--tono) 14%, var(--card)), var(--card) 70%); }
+  .shift-fila { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; }
+  .shift-fila .av { background: var(--tono); color: var(--card); border-color: var(--tono); }
+  .shift-fila b { display: block; font-weight: 600; }
+  .shift-fila small { display: block; font-size: 13px; color: var(--muted); }
+  .shift-ver { font: 600 12px var(--f-body); padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--muted); white-space: nowrap; }
+  .shift-ver i { display: inline-block; font-style: normal; transition: transform .4s cubic-bezier(.2,1.3,.4,1); }
+  .shift-monto { display: grid; gap: 0; transform-origin: left center; transition: transform .45s cubic-bezier(.2,1.25,.4,1); }
+  .shift-monto span { font: 600 12px var(--f-body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .shift-monto b { font: 40px/1.1 var(--f-display); font-variant-numeric: tabular-nums; }
+  .shift-mas { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .5s cubic-bezier(.2,.9,.3,1); }
+  .shift-mas > div { min-height: 0; overflow: hidden; }
+  .shift-det { display: grid; gap: 10px; padding: 4px 16px 16px; }
+  .shift-det > * { opacity: 0; transform: translateY(10px); transition: opacity .35s, transform .45s cubic-bezier(.2,1.2,.4,1); }
+  .shift.abierta { box-shadow: 0 18px 40px -22px rgba(0,0,0,.45); transform: translateY(-2px); border-color: var(--tono); }
+  .shift.abierta .shift-mas { grid-template-rows: 1fr; }
+  .shift.abierta .shift-monto { transform: scale(.82); }
+  .shift.abierta .shift-ver i { transform: rotate(180deg); }
+  .shift.abierta .shift-det > * { opacity: 1; transform: none; transition-delay: calc(var(--i, 0) * 60ms + 120ms); }
+  .shift-det h4 { margin: 0; font: 600 12px var(--f-body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .aviso, .aviso.sale { animation: none; } .aviso.sale { opacity: 0; }
+    .odo .tira, .shift, .shift-monto, .shift-mas, .shift-det > *, .shift-ver i { transition: none !important; }
+  }
 </style>
 </head>
 <body>
@@ -159,6 +223,7 @@
   </div>
 </div>
 <div class="sheet" id="sheet" hidden><div class="box" id="box" role="dialog" aria-modal="true"></div></div>
+<div class="avisos" id="avisos" aria-live="polite"></div>
 
 <script>
 var DIAS = ["Sáb", "Dom", "Lun", "Mar", "Mié", "Jue", "Vie"];
@@ -255,12 +320,70 @@ function cerrar() { gpsApagar(); $("sheet").hidden = true; $("box").textContent 
 $("sheet").addEventListener("click", function (e) { if (e.target.id === "sheet") cerrar(); });
 document.addEventListener("keydown", function (e) { if (e.key === "Escape") cerrar(); });
 
+/* Aviso arriba de la pantalla (estilo Halo Toast). tipo "ok" = verde, "mal" = rojo. ms = 0: queda hasta tocar la X. */
+function aviso(tipo, titulo, detalle, ms) {
+  var x = el("button", { type: "button", className: "x", textContent: "✕", ariaLabel: "Cerrar aviso" });
+  var a = el("div", { className: "aviso" + (tipo === "mal" ? " mal" : "") },
+    el("span", { className: "ico", textContent: tipo === "mal" ? "!" : "✓", ariaHidden: "true" }),
+    el("div", {}, el("p", { className: "tit", textContent: titulo }), detalle ? el("p", { className: "det", textContent: detalle }) : ""), x);
+  a.setAttribute("role", tipo === "mal" ? "alert" : "status");
+  if (ms) { var b = el("span", { className: "barra" }); b.style.animationDuration = ms + "ms"; a.append(b); }
+  var ido = false, timer = null;
+  function irse() {
+    if (ido) return; ido = true; clearTimeout(timer); a.classList.add("sale");
+    setTimeout(function () { a.remove(); }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 300);
+  }
+  x.onclick = irse;
+  if (ms) timer = setTimeout(irse, ms);
+  $("avisos").prepend(a);
+  return a;
+}
+/* Marcó bien: aparece el aviso verde y se cierra la ventana. Si el PIN es nuevo, el aviso queda hasta cerrarlo.
+   Si este celular no tiene los avisos activados, la ventana queda abierta solo con el cartel para activarlos. */
 function exito(texto, detalle, n) {
   vibrar();
-  var box = $("box"); box.textContent = "";
-  box.append(el("div", { className: "ok" }, el("div", { className: "tick", textContent: "✓" }), el("p", { textContent: texto }), detalle ? el("small", { textContent: detalle }) : ""));
-  if (n && pedirAvisos(n)) { box.append(cartelAvisos(n)); return; }
-  setTimeout(cerrar, detalle ? 6000 : 2200);
+  aviso("ok", texto, detalle, /PIN/.test(detalle || "") ? 0 : detalle ? 7000 : 4000);
+  if (n && pedirAvisos(n)) { var box = $("box"); box.textContent = ""; box.append(el("h3", { textContent: n }), cartelAvisos(n)); return; }
+  cerrar();
+}
+/* No se pudo marcar: aviso rojo y la ventana queda abierta para probar de nuevo. */
+function fallo(texto) { vibrar(); aviso("mal", "No se pudo marcar", texto, 7000); }
+
+/* Número que rueda como un cuentakilómetros (estilo Rolling Number). Cada cifra sube desde 0 con un rebote suave. */
+function rodar(valor, decimales, unidad) {
+  var txt = Number(valor || 0).toLocaleString("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: decimales });
+  var caja = el("span", { className: "odo", ariaLabel: txt + " " + unidad }), tiras = [];
+  txt.split("").forEach(function (c) {
+    if (!/[0-9]/.test(c)) { caja.append(el("span", { className: "fijo", textContent: c, ariaHidden: "true" })); return; }
+    var tira = el("span", { className: "tira" });
+    for (var v = 0; v < 2; v++) for (var d = 0; d < 10; d++) tira.append(el("span", { textContent: d }));
+    caja.append(el("span", { className: "col", ariaHidden: "true" }, tira));
+    tiras.push([tira, 10 + Number(c)]);   // da una vuelta entera antes de quedar en su número
+  });
+  caja.append(el("span", { className: "unidad", textContent: unidad, ariaHidden: "true" }));
+  caja.arrancar = function () {
+    requestAnimationFrame(function () { requestAnimationFrame(function () {
+      tiras.forEach(function (t, i) { t[0].style.transitionDelay = (i * 90) + "ms"; t[0].style.transform = "translateY(-" + (t[1] * 5) + "%)"; });
+    }); });
+  };
+  return caja;
+}
+
+/* Tarjeta que se abre al tocarla (estilo Shift Card): en reposo, nombre y total grande; abierta, el detalle. */
+function tarjetaShift(clase, nombre, etiqueta, rotulo, monto, detalle) {
+  var det = el("div", { className: "shift-det" });
+  detalle.forEach(function (d, i) { d.style.setProperty("--i", i); det.append(d); });
+  var ver = el("span", { className: "shift-ver" }, "Ver detalle ", el("i", { textContent: "▾" }));
+  var cab = el("button", { type: "button", className: "shift-cab", ariaExpanded: "false" },
+    el("span", { className: "shift-fila" }, el("span", { className: "av", textContent: iniciales(nombre) }), el("span", {}, el("b", { textContent: nombre }), el("small", { textContent: etiqueta })), ver),
+    el("span", { className: "shift-monto" }, el("span", { textContent: rotulo }), el("b", { textContent: monto })));
+  var t = el("div", { className: "shift " + clase }, cab, el("div", { className: "shift-mas" }, el("div", {}, det)));
+  cab.onclick = function () {
+    var abierta = t.classList.toggle("abierta");
+    cab.setAttribute("aria-expanded", abierta ? "true" : "false");
+    ver.firstChild.textContent = abierta ? "Ocultar " : "Ver detalle ";
+  };
+  return t;
 }
 /* Después de marcar, si este celular no tiene los avisos activados, la app los pide sola (una vez por día si dicen "Ahora no"). */
 function pedirAvisos(n) {
@@ -295,6 +418,10 @@ function campoHora(id) {
   });
   return c;
 }
+/* "¡Listo Ana! Entraste a las 14:05" → "Entrada marcada 14:05" (lo mismo para la salida). */
+function tituloMarca(t, n) {
+  return t.replace("¡Listo " + n + "! ", "").replace(/^Entraste a las /, "Entrada marcada ").replace(/^Saliste a las /, "Salida marcada ").replace(/^Quedó tu salida a las /, "Salida marcada ").replace(/\.$/, "");
+}
 function horaOk(v) { return /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(v); }
 
 function abrir(n) {
@@ -327,8 +454,8 @@ function abrir(n) {
       if (!pinOk()) return;
       if (!horaOk(hora.value)) { mostrar("Poné la hora en que saliste con 4 números, por ejemplo 16:00.", true); return; }
       guardar.disabled = true;
-      google.script.run.withSuccessHandler(function (r) { if (r.ok) exito("Salida guardada a las " + hora.value, "Matías la va a revisar."); else { mostrar(r.texto, true); guardar.disabled = false; } })
-        .withFailureHandler(function (err) { mostrar(errTxt(err), true); guardar.disabled = false; }).marcar(n, pin, "olvido", null, hora.value);
+      google.script.run.withSuccessHandler(function (r) { if (r.ok) exito("Salida marcada " + hora.value, "Matías la va a revisar."); else { msg.hidden = true; fallo(r.texto); guardar.disabled = false; } })
+        .withFailureHandler(function (err) { msg.hidden = true; fallo(errTxt(err)); guardar.disabled = false; }).marcar(n, pin, "olvido", null, hora.value);
     };
     hint = el("p", { className: "warn", textContent: "Te olvidaste de marcar la salida del " + diaTxt(a.fecha) + " (entraste a las " + a.entrada + "). Poné tu PIN y la hora en que saliste." });
     acciones = el("div", { style: "display:grid;gap:10px" }, el("label", { className: "hint", htmlFor: "horaOlvido", textContent: "Hora de salida (4 números, ej. 16:00)" }), hora, guardar);
@@ -360,9 +487,9 @@ function abrir(n) {
       if (!horaOk(horaAfuera.value)) { mostrar("Poné la hora en que saliste con 4 números, por ejemplo 16:00.", true); return; }
       guardarAfuera.disabled = true;
       google.script.run.withSuccessHandler(function (r) {
-        if (!r.ok) { mostrar(r.texto, true); guardarAfuera.disabled = false; return; }
-        exito("Salida guardada a las " + horaAfuera.value, "Como la cargaste a mano, Matías la va a revisar.");
-      }).withFailureHandler(function (err) { mostrar(errTxt(err), true); guardarAfuera.disabled = false; }).marcar(n, pin, "out", posAfuera, horaAfuera.value, "");
+        if (!r.ok) { msg.hidden = true; fallo(r.texto); guardarAfuera.disabled = false; return; }
+        exito("Salida marcada " + horaAfuera.value, "Como la cargaste a mano, Matías la va a revisar.");
+      }).withFailureHandler(function (err) { msg.hidden = true; fallo(errTxt(err)); guardarAfuera.disabled = false; }).marcar(n, pin, "out", posAfuera, horaAfuera.value, "");
     };
     horaAfuera.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); horaAfuera.blur(); guardarAfuera.click(); } });
     var enviar = function (tipo, btn) {
@@ -373,10 +500,10 @@ function abrir(n) {
       ubicacion(function (pos) {
         google.script.run.withSuccessHandler(function (r) {
           if (!r.ok && r.pideHora) { posAfuera = pos; mostrar(r.texto, true); cajaAfuera.hidden = false; horaAfuera.focus(); return; }
-          if (!r.ok) { mostrar(r.texto, true); btn.disabled = false; return; }
+          if (!r.ok) { msg.hidden = true; fallo(r.texto); btn.disabled = false; return; }
           var partes = r.texto.split(". ");
-          exito(partes[0].replace("¡Listo " + n + "! ", ""), partes.slice(1).join(". "), n);
-        }).withFailureHandler(function (err) { mostrar(errTxt(err), true); btn.disabled = false; }).marcar(n, pin, tipo, pos, null, pideCel ? numero : "");
+          exito(tituloMarca(partes[0], n), partes.slice(1).join(". "), n);
+        }).withFailureHandler(function (err) { msg.hidden = true; fallo(errTxt(err)); btn.disabled = false; }).marcar(n, pin, tipo, pos, null, pideCel ? numero : "");
       });
     };
     bin.onclick = function () { enviar("in", bin); };
@@ -387,10 +514,10 @@ function abrir(n) {
       if (!pinOk()) return;
       bpausa.disabled = true; mostrar("Guardando…", false);
       google.script.run.withSuccessHandler(function (r) {
-        if (!r.ok) { mostrar(r.texto, true); bpausa.disabled = false; return; }
+        if (!r.ok) { msg.hidden = true; fallo(r.texto); bpausa.disabled = false; return; }
         var partes = r.texto.split(". ");
-        exito(partes[0].replace("¡Listo " + n + "! ", ""), partes.slice(1).join(". "));
-      }).withFailureHandler(function (err) { mostrar(errTxt(err), true); bpausa.disabled = false; }).marcar(n, pin, a && a.pausa ? "vuelvo" : "pausa", null, null, "");
+        exito(tituloMarca(partes[0], n), partes.slice(1).join(". "));
+      }).withFailureHandler(function (err) { msg.hidden = true; fallo(errTxt(err)); bpausa.disabled = false; }).marcar(n, pin, a && a.pausa ? "vuelvo" : "pausa", null, null, "");
     };
     acciones = el("div", { style: "display:grid;gap:14px" }, el("div", { className: "big" }, bin, bout), bpausa, cajaAfuera);
     var cajaCel = el("div", { style: "display:grid;gap:10px" },
@@ -410,12 +537,13 @@ function abrir(n) {
       var conComp = function () { comprobantes(n, pin, zona); };
       if (!r.visible) { zona.append(el("div", { className: "panel" }, el("h4", { textContent: "Mi retiro de la semana" }), el("p", { className: "hint", textContent: "Los retiros de la semana todavía no están listos. Se publican cuando la tesorera termina de cargarlos." }))); conComp(); return; }
       if (r.error) { zona.append(el("div", { className: "panel" }, el("h4", { textContent: "Mi retiro de la semana" }), el("p", { className: "hint", textContent: r.error }))); conComp(); return; }
-      var p = el("div", { className: "panel" }, el("h4", { textContent: "Mi retiro de la semana" })), t = el("table");
+      var det = [], t = el("table"), principal = null;
       r.lineas.forEach(function (x) {
-        if (x.total) { p.append(t); p.append(el("div", { className: "total" }, el("span", { textContent: "Total" }), el("b", { textContent: x.monto }))); t = el("table"); return; }
+        if (x.total) { if (!principal) principal = x; det.push(t, el("div", { className: "total" }, el("span", { textContent: "Total" }), el("b", { textContent: x.monto }))); t = el("table"); return; }
         var tr = t.insertRow(); tr.append(el("td", { textContent: x.concepto }), el("td", { className: "m", textContent: x.monto }));
       });
-      p.append(t); zona.append(p); conComp();
+      det.push(t);
+      zona.append(el("div", { className: "panel" }, tarjetaShift("retiro", n, "Mi retiro de la semana", "Total", principal ? principal.monto : "—", det))); conComp();
     }).withFailureHandler(function (err) { verRet.disabled = false; mostrar(errTxt(err), true); }).misAdelantos(n, pin, "retiro");
   };
   verHoras.onclick = function () {
@@ -429,9 +557,10 @@ function abrir(n) {
         var tr = t.insertRow();
         tr.append(el("td", { className: "f", textContent: DIAS[i] + " " + d.fecha.slice(8) }), el("td", { textContent: d.turnos.join(", ") || "—" }), el("td", { className: "m", textContent: d.horas ? horasTxt(d.horas) : "" }));
       });
-      var tr = t.insertRow(); tr.className = "tot";
-      tr.append(el("td"), el("td", { textContent: "Total de la semana" }), el("td", { className: "m", textContent: horasTxt(r.total) }));
-      zona.textContent = ""; zona.append(el("div", { className: "panel" }, el("h4", { textContent: "Mis horas · semana de sábado a viernes" }), t));
+      var odo = rodar(r.total, 1, "h");
+      zona.textContent = ""; zona.append(el("div", { className: "panel" }, el("h4", { textContent: "Mis horas · semana de sábado a viernes" }),
+        el("div", { className: "horas-hero" }, el("small", { textContent: "Total de la semana" }), odo, el("span", { className: "sub", textContent: horasTxt(r.total).replace(":", " h ") + " min" })), t));
+      odo.arrancar();
     }).withFailureHandler(function (err) { verHoras.disabled = false; mostrar(errTxt(err), true); }).misHoras(n, pin);
   };
   verAdel.onclick = function () {
@@ -442,20 +571,19 @@ function abrir(n) {
       verAdel.disabled = false; msg.hidden = true; zona.textContent = "";
       if (!r.visible) { zona.append(el("div", { className: "panel" }, el("h4", { textContent: "Mis adelantos" }), el("p", { className: "hint", textContent: "Los adelantos de la semana todavía no están listos. Se publican los jueves a la noche." }))); return; }
       if (r.error) { zona.append(el("div", { className: "panel" }, el("p", { className: "hint", textContent: r.error }))); return; }
-      var p = el("div", { className: "panel" }, el("h4", { textContent: r.semana }));
+      var det = [];
       var bloque = function (titulo, filas) {
         if (!filas.length) return;
-        p.append(el("h4", { textContent: titulo }));
+        det.push(el("h4", { textContent: titulo }));
         var t = el("table");
         filas.forEach(function (x) { var tr = t.insertRow(); tr.append(el("td", { className: "f", textContent: x.fecha }), el("td", { textContent: x.concepto }), el("td", { className: "m", textContent: plata(x.monto) })); });
-        p.append(t);
+        det.push(t);
       };
       bloque("Efectivo", r.efectivo);
       bloque("Consumos", r.consumos);
       bloque("A favor", r.aFavor);
-      p.append(el("div", { className: "total" }, el("span", { textContent: "Total de la semana" }), el("b", { textContent: plata(r.total) })));
-      p.append(el("p", { className: "hint" }, "Precios completos en PDF: ", el("a", { href: r.listas, target: "_blank", rel: "noopener", textContent: "abrir carpeta" })));
-      zona.append(p);
+      det.push(el("p", { className: "hint" }, "Precios completos en PDF: ", el("a", { href: r.listas, target: "_blank", rel: "noopener", textContent: "abrir carpeta" })));
+      zona.append(el("div", { className: "panel" }, tarjetaShift("adelantos", n, r.semana, "Total de la semana", plata(r.total), det)));
     }).withFailureHandler(function (err) { verAdel.disabled = false; mostrar(errTxt(err), true); }).misAdelantos(n, pin);
   };
 
