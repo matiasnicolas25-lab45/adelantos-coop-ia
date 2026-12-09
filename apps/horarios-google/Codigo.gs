@@ -1015,6 +1015,31 @@ const PANTALLA = `<!DOCTYPE html>
     .aviso, .aviso.sale { animation: none; } .aviso.sale { opacity: 0; }
     .odo .tira, .shift, .shift-monto, .shift-mas, .shift-det > *, .shift-ver i { transition: none !important; }
   }
+
+  /* ---------- Botoneras ---------- */
+  /* Teclado del PIN: el número se hunde al tocarlo y el puntito aparece con un saltito. */
+  .pad button { transition: transform .12s cubic-bezier(.2,1.4,.4,1), background .15s, box-shadow .15s; box-shadow: 0 2px 0 var(--line); -webkit-tap-highlight-color: transparent; }
+  .pad button:active, .pad button.toque { transform: translateY(2px) scale(.94); background: var(--line); box-shadow: 0 0 0 var(--line); }
+  .pin span { transition: background .15s, transform .2s cubic-bezier(.2,1.6,.4,1); }
+  .pin span.on { transform: scale(1.15); }
+  /* Entré / Salí / Pausa: mientras guarda, el mismo botón muestra la ruedita. */
+  .cargando { position: relative; opacity: 1 !important; display: inline-flex; align-items: center; justify-content: center; gap: 10px; cursor: progress !important; }
+  .big .cargando { display: flex; }
+  .rueda { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,.35); border-top-color: #fff; animation: rueda .7s linear infinite; flex: none; }
+  @keyframes rueda { to { transform: rotate(360deg); } }
+  /* Consultar: 4 cuadraditos con ícono; el elegido queda marcado. */
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .consultas .tile { display: grid; grid-template-columns: 38px 1fr; align-items: center; gap: 10px; text-align: left; padding: 12px; border-radius: 16px;
+    border: 1px solid var(--line); background: var(--paper); color: var(--ink); font: 600 14px/1.2 var(--f-body);
+    transition: transform .15s cubic-bezier(.2,1.4,.4,1), border-color .25s, background .25s, box-shadow .25s; -webkit-tap-highlight-color: transparent; }
+  .tile .ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-size: 19px; background: var(--card); border: 1px solid var(--line); transition: background .25s, border-color .25s; }
+  .consultas .tile:active { transform: scale(.96); }
+  .consultas .tile.on { border-color: var(--info); background: var(--card); box-shadow: 0 0 0 3px rgba(44,74,115,.16); }
+  .tile.on .ic { background: var(--info); border-color: var(--info); }
+  .consultas .tile:disabled { opacity: 1; }
+  .tile:disabled .ic { animation: latido 1s ease-in-out infinite; }
+  @keyframes latido { 50% { transform: scale(.9); opacity: .6; } }
+  @media (prefers-reduced-motion: reduce) { .pad button, .pin span, .tile, .tile .ic { transition: none; } .rueda, .tile:disabled .ic { animation: none; } }
 </style>
 </head>
 <body>
@@ -1107,6 +1132,11 @@ function activarAvisosCelu(n, listo) {
     }, function (e) { terminar(false, "No se pudieron activar los avisos: " + ((e && e.message) || e)); });
   });
 }
+/* Toque en el teclado: vibra apenitas y el botón se hunde (también si el dedo fue muy rápido). */
+function toque(b) { try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {} b.classList.add("toque"); setTimeout(function () { b.classList.remove("toque"); }, 130); }
+/* Botón ocupado: muestra la ruedita adentro mientras se guarda, y vuelve a como estaba si algo falla. */
+function ocupar(b, t) { b.dataset.txt = b.textContent; b.disabled = true; b.classList.add("cargando"); b.textContent = ""; b.append(el("span", { className: "rueda", ariaHidden: "true" }), t || "Guardando…"); }
+function soltar(b) { b.classList.remove("cargando"); if (b.dataset.txt != null) b.textContent = b.dataset.txt; b.disabled = false; }
 function vibrar() { try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) {} }
 
 function tick() {
@@ -1274,7 +1304,7 @@ function abrir(n) {
   ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "←"].forEach(function (k) {
     var b = el("button", { type: "button", textContent: k, disabled: !k });
     if (!k) b.style.visibility = "hidden";
-    b.onclick = function () { if (k === "←") pin = pin.slice(0, -1); else if (pin.length < 4) pin += k; pintar(); };
+    b.onclick = function () { if (k === "←") pin = pin.slice(0, -1); else if (pin.length < 4) pin += k; pintar(); toque(b); };
     teclas.append(b);
   });
   var msg = el("div", { className: "msg", hidden: true });
@@ -1292,9 +1322,9 @@ function abrir(n) {
     guardar.onclick = function () {
       if (!pinOk()) return;
       if (!horaOk(hora.value)) { mostrar("Poné la hora en que saliste con 4 números, por ejemplo 16:00.", true); return; }
-      guardar.disabled = true;
-      google.script.run.withSuccessHandler(function (r) { if (r.ok) exito("Salida marcada " + hora.value, "Matías la va a revisar."); else { msg.hidden = true; fallo(r.texto); guardar.disabled = false; } })
-        .withFailureHandler(function (err) { msg.hidden = true; fallo(errTxt(err)); guardar.disabled = false; }).marcar(n, pin, "olvido", null, hora.value);
+      ocupar(guardar);
+      google.script.run.withSuccessHandler(function (r) { if (r.ok) exito("Salida marcada " + hora.value, "Matías la va a revisar."); else { msg.hidden = true; fallo(r.texto); soltar(guardar); } })
+        .withFailureHandler(function (err) { msg.hidden = true; fallo(errTxt(err)); soltar(guardar); }).marcar(n, pin, "olvido", null, hora.value);
     };
     hint = el("p", { className: "warn", textContent: "Te olvidaste de marcar la salida del " + diaTxt(a.fecha) + " (entraste a las " + a.entrada + "). Poné tu PIN y la hora en que saliste." });
     acciones = el("div", { style: "display:grid;gap:10px" }, el("label", { className: "hint", htmlFor: "horaOlvido", textContent: "Hora de salida (4 números, ej. 16:00)" }), hora, guardar);
@@ -1324,25 +1354,25 @@ function abrir(n) {
     guardarAfuera.onclick = function () {
       if (!pinOk()) return;
       if (!horaOk(horaAfuera.value)) { mostrar("Poné la hora en que saliste con 4 números, por ejemplo 16:00.", true); return; }
-      guardarAfuera.disabled = true;
+      ocupar(guardarAfuera);
       google.script.run.withSuccessHandler(function (r) {
-        if (!r.ok) { msg.hidden = true; fallo(r.texto); guardarAfuera.disabled = false; return; }
+        if (!r.ok) { msg.hidden = true; fallo(r.texto); soltar(guardarAfuera); return; }
         exito("Salida marcada " + horaAfuera.value, "Como la cargaste a mano, Matías la va a revisar.");
-      }).withFailureHandler(function (err) { msg.hidden = true; fallo(errTxt(err)); guardarAfuera.disabled = false; }).marcar(n, pin, "out", posAfuera, horaAfuera.value, "");
+      }).withFailureHandler(function (err) { msg.hidden = true; fallo(errTxt(err)); soltar(guardarAfuera); }).marcar(n, pin, "out", posAfuera, horaAfuera.value, "");
     };
     horaAfuera.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); horaAfuera.blur(); guardarAfuera.click(); } });
     var enviar = function (tipo, btn) {
       if (!pinOk()) return;
       var numero = cel.value.replace(/[^0-9]/g, "");
       if (pideCel && numero.length !== 10) { mostrar("Primero poné tu celular y tocá Guardar celular.", true); return; }
-      btn.disabled = true; mostrar("Guardando… (buscando tu ubicación)", false);
+      msg.hidden = true; ocupar(btn, "Guardando…");
       ubicacion(function (pos) {
         google.script.run.withSuccessHandler(function (r) {
-          if (!r.ok && r.pideHora) { posAfuera = pos; mostrar(r.texto, true); cajaAfuera.hidden = false; horaAfuera.focus(); return; }
-          if (!r.ok) { msg.hidden = true; fallo(r.texto); btn.disabled = false; return; }
+          if (!r.ok && r.pideHora) { soltar(btn); btn.disabled = true; posAfuera = pos; mostrar(r.texto, true); cajaAfuera.hidden = false; horaAfuera.focus(); return; }
+          if (!r.ok) { msg.hidden = true; fallo(r.texto); soltar(btn); return; }
           var partes = r.texto.split(". ");
           exito(tituloMarca(partes[0], n), partes.slice(1).join(". "), n);
-        }).withFailureHandler(function (err) { msg.hidden = true; fallo(errTxt(err)); btn.disabled = false; }).marcar(n, pin, tipo, pos, null, pideCel ? numero : "");
+        }).withFailureHandler(function (err) { msg.hidden = true; fallo(errTxt(err)); soltar(btn); }).marcar(n, pin, tipo, pos, null, pideCel ? numero : "");
       });
     };
     bin.onclick = function () { enviar("in", bin); };
@@ -1351,12 +1381,12 @@ function abrir(n) {
     var bpausa = el("button", { type: "button", className: "solo b-pausa", textContent: a && a.pausa ? "Vuelvo de la pausa" : "Pausa", hidden: !a });
     bpausa.onclick = function () {
       if (!pinOk()) return;
-      bpausa.disabled = true; mostrar("Guardando…", false);
+      msg.hidden = true; ocupar(bpausa);
       google.script.run.withSuccessHandler(function (r) {
-        if (!r.ok) { msg.hidden = true; fallo(r.texto); bpausa.disabled = false; return; }
+        if (!r.ok) { msg.hidden = true; fallo(r.texto); soltar(bpausa); return; }
         var partes = r.texto.split(". ");
         exito(tituloMarca(partes[0], n), partes.slice(1).join(". "));
-      }).withFailureHandler(function (err) { msg.hidden = true; fallo(errTxt(err)); bpausa.disabled = false; }).marcar(n, pin, a && a.pausa ? "vuelvo" : "pausa", null, null, "");
+      }).withFailureHandler(function (err) { msg.hidden = true; fallo(errTxt(err)); soltar(bpausa); }).marcar(n, pin, a && a.pausa ? "vuelvo" : "pausa", null, null, "");
     };
     acciones = el("div", { style: "display:grid;gap:14px" }, el("div", { className: "big" }, bin, bout), bpausa, cajaAfuera);
     var cajaCel = el("div", { style: "display:grid;gap:10px" },
@@ -1364,9 +1394,10 @@ function abrir(n) {
     if (pideCel) acciones = el("div", { style: "display:grid;gap:14px" }, cajaCel, acciones);
   }
 
-  var verHoras = el("button", { type: "button", textContent: "🕒 Mis horas" });
-  var verAdel = el("button", { type: "button", textContent: "💵 Mis adelantos" });
-  var verRet = el("button", { type: "button", textContent: "💰 Mi retiro de la semana" });
+  var tile = function (ic, tx) { return el("button", { type: "button", className: "tile" }, el("span", { className: "ic", textContent: ic, ariaHidden: "true" }), el("span", { className: "tx", textContent: tx })); };
+  var verHoras = tile("🕒", "Mis horas");
+  var verAdel = tile("💵", "Mis adelantos");
+  var verRet = tile("💰", "Mi retiro");
   verRet.onclick = function () {
     if (!pinOk()) return;
     verRet.disabled = true;
@@ -1428,16 +1459,20 @@ function abrir(n) {
 
   var cerrarB = el("button", { type: "button", className: "close", textContent: "Cerrar" }); cerrarB.onclick = cerrar;
   // Avisos al celular (OneSignal, instalado en la página de La Caleta): se anota este celular con el nombre de la persona.
-  var verAvisos = el("button", { type: "button", textContent: "🔔 Activar avisos en este celular" });
+  var verAvisos = tile("🔔", "Activar avisos");
   verAvisos.onclick = function () {
     if (!pinOk()) return;
     verAvisos.disabled = true; mostrar("Activando avisos…", false);
     google.script.run.withSuccessHandler(function () {
-      activarAvisosCelu(n, function (ok, texto) { mostrar(texto, !ok); verAvisos.disabled = false; if (ok) { verAvisos.textContent = "🔔 Avisos activados ✓"; guardarLocal("avisos-" + idAvisos(n), "si"); } });
+      activarAvisosCelu(n, function (ok, texto) { mostrar(texto, !ok); verAvisos.disabled = false; if (ok) { verAvisos.querySelector(".tx").textContent = "Avisos activados ✓"; guardarLocal("avisos-" + idAvisos(n), "si"); } });
     }).withFailureHandler(function (err) { verAvisos.disabled = false; mostrar(errTxt(err), true); }).misHoras(n, pin);
   };
   box.append(el("h3", { textContent: n }), hint, dots, teclas, acciones, msg,
-    el("div", { className: "consultas" }, el("h2", { textContent: "Consultar (no marca nada)" }), el("div", { className: "two" }, verHoras, verAdel), verRet, verAvisos), zona, cerrarB);
+    el("div", { className: "consultas" }, el("h2", { textContent: "Consultar (no marca nada)" }), el("div", { className: "tiles" }, verHoras, verAdel, verRet, verAvisos)), zona, cerrarB);
+  /* El cuadradito que se tocó queda marcado (si el PIN ya está puesto). */
+  [verHoras, verAdel, verRet, verAvisos].forEach(function (b, i, todos) {
+    b.addEventListener("click", function () { if (pin.length !== 4) return; todos.forEach(function (o) { o.classList.toggle("on", o === b); }); });
+  });
   $("sheet").hidden = false;
 }
 
