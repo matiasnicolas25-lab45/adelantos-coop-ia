@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>La Caleta — PRUEBA (no es la app real)</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Figtree:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+<style>
+  :root {
+    --paper: #f6f4ef; --card: #ffffff; --ink: #161616; --muted: #6b6760; --line: #e3dfd6;
+    --in: #2f6b4f; --in-bg: #e7f0ea; --out: #9b3b2e; --warn: #a8661b; --warn-bg: #fbf1e3; --info: #2c4a73; --info-ink: #ffffff;
+    --f-display: "Marcellus", "Optima", "Candara", Georgia, serif;
+    --f-body: "Figtree", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) { :root {
+    --paper: #121211; --card: #1c1c1a; --ink: #f2efe8; --muted: #a39f96; --line: #2e2d2a;
+    --in: #7cc59f; --in-bg: #1b2b22; --out: #ec8f80; --warn: #e6a659; --warn-bg: #2c2216; --info: #9dbbe3; --info-ink: #121211; color-scheme: dark; }
+    .logo { filter: invert(1); } }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.45 var(--f-body); }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 18px 16px 48px; display: grid; gap: 20px; }
+  .vista { display: grid; gap: 20px; }
+  header { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; }
+  .logo { width: 54px; height: auto; }
+  .brand { font: 24px/1.1 var(--f-display); letter-spacing: .12em; }
+  .brand small { display: block; font: 600 11px var(--f-body); letter-spacing: .14em; color: var(--muted); text-transform: uppercase; margin-top: 4px; }
+  .clock { font: 30px var(--f-display); font-variant-numeric: tabular-nums; }
+  nav { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px; }
+  nav button { font: 600 15px var(--f-body); padding: 10px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; }
+  nav button.on { background: var(--ink); color: var(--paper); }
+  h2 { margin: 0; font: 600 12px var(--f-body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  section { display: grid; gap: 10px; }
+  .list { display: grid; gap: 8px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .person { display: grid; grid-template-columns: 40px 1fr; align-items: center; gap: 10px; text-align: left; width: 100%;
+    font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; cursor: pointer; min-height: 62px; }
+  .person b { font-weight: 600; display: block; }
+  .person small { color: var(--muted); font-size: 13px; }
+  .av { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font: 17px var(--f-display); background: var(--paper); border: 1px solid var(--line); }
+  .person.inside { border-color: var(--in); }
+  .person.inside .av { background: var(--in); color: var(--card); border-color: var(--in); }
+  .person.inside small { color: var(--in); font-weight: 600; }
+  .person.olvido { border-color: var(--warn); background: var(--warn-bg); }
+  .person.olvido small { color: var(--warn); font-weight: 600; }
+  :focus-visible { outline: 3px solid var(--warn); outline-offset: 2px; }
+  .empty, .hint { margin: 0; color: var(--muted); font-size: 15px; }
+  .sheet { position: fixed; inset: 0; background: rgba(10,10,10,.45); display: grid; place-items: end center; z-index: 5; }
+  .box { background: var(--card); width: min(520px, 100%); max-height: 94vh; overflow: auto; border-radius: 22px 22px 0 0; display: grid; gap: 14px; padding: 22px 18px 26px; }
+  @media (min-width: 640px) { .sheet { place-items: center; } .box { border-radius: 22px; } }
+  .box h3 { margin: 0; font: 26px var(--f-display); }
+  .pin { display: flex; justify-content: center; gap: 12px; }
+  .pin span { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ink); }
+  .pin span.on { background: var(--ink); }
+  .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .pad button { font: 24px var(--f-display); padding: 12px 0; border-radius: 14px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); cursor: pointer; }
+  .big { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .big button, .solo { font: 700 19px var(--f-body); padding: 18px 10px; border: 0; border-radius: 16px; cursor: pointer; color: #fff; }
+  .b-in { background: var(--in); } .b-out { background: var(--out); }
+  .big button:disabled, .solo:disabled, .ghost:disabled { opacity: .3; cursor: default; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .consultas { display: grid; gap: 8px; margin-top: 10px; padding-top: 14px; border-top: 1px dashed var(--line); }
+  .consultas button { font: 600 15px var(--f-body); padding: 14px 8px; border: 0; border-radius: 14px; background: var(--info); color: var(--info-ink); cursor: pointer; }
+  .consultas button:disabled { opacity: .4; }
+  .ghost { font: 600 14px var(--f-body); padding: 12px 8px; border-radius: 14px; border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; }
+  .close { font: 600 15px var(--f-body); background: none; border: 0; color: var(--muted); cursor: pointer; padding: 6px; }
+  .msg { padding: 12px; border-radius: 12px; background: var(--in-bg); font-weight: 600; }
+  .msg.err { background: var(--warn-bg); color: var(--ink); border: 1px solid var(--warn); }
+  .warn { padding: 12px; border-radius: 12px; border: 1px solid var(--warn); background: var(--warn-bg); margin: 0; }
+  input.hora { font: 34px var(--f-display); letter-spacing: .08em; text-align: center; padding: 12px; border: 2px solid var(--ink); border-radius: 14px; width: 100%; background: var(--paper); color: var(--ink); }
+  input[type=time], input[type=search], input[type=tel] { font: 500 18px var(--f-body); padding: 12px; border: 1px solid var(--line); border-radius: 12px; width: 100%; background: var(--paper); color: var(--ink); }
+  .ok { display: grid; justify-items: center; gap: 10px; padding: 18px 0 6px; text-align: center; }
+  .ok .tick { width: 84px; height: 84px; border-radius: 50%; background: var(--in); color: #fff; display: grid; place-items: center; font-size: 46px; }
+  .ok p { margin: 0; font: 21px var(--f-display); }
+  .ok small { color: var(--muted); font-size: 14px; }
+  @media (prefers-reduced-motion: no-preference) { .ok .tick { animation: pop .35s ease-out; } @keyframes pop { from { transform: scale(.4); opacity: 0; } } }
+  .panel { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .panel h4 { margin: 0; font: 600 12px var(--f-body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 15px; }
+  td { padding: 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.f { color: var(--muted); width: 50px; }
+  td.m { text-align: right; white-space: nowrap; padding-left: 8px; }
+  tr.tot td { font-weight: 700; border-bottom: 0; }
+  .total { display: flex; justify-content: space-between; align-items: baseline; border-top: 2px solid var(--ink); padding-top: 10px; }
+  .total b { font: 24px var(--f-display); }
+  a { color: var(--ink); }
+  .busca { position: sticky; top: 0; z-index: 2; background: var(--paper); padding: 6px 0 8px; display: grid; gap: 8px; }
+  .campo { position: relative; }
+  .campo input { padding-right: 46px; font-size: 18px; border-radius: 14px; border-color: var(--ink); }
+  .campo button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--line); color: var(--ink); font-size: 16px; cursor: pointer; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; font: 600 13px var(--f-body); padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--muted); cursor: pointer; white-space: nowrap; }
+  .chip.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .cuenta { margin: 0; font-size: 13px; color: var(--muted); }
+  .rubro { margin: 14px 0 2px; font: 600 12px var(--f-body); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .precio { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .precio .nom { font-weight: 500; }
+  .precio .nom b { background: var(--warn-bg); color: var(--ink); border-radius: 3px; }
+  .precio .tag { grid-column: 1; font-size: 12px; color: var(--muted); }
+  .precio { cursor: pointer; border-radius: 10px; }
+  .precio.elegido { box-shadow: inset 4px 0 0 var(--ink); background: var(--card); padding-left: 10px; }
+  .busca.escribiendo #rubros { display: none; }
+  .busca.compacta #tipos, .busca.compacta #rubros, .busca.compacta .cuenta { display: none; }
+  #listaPrecios { scroll-margin-top: 80px; }
+  .precio .val { grid-row: 1 / span 2; grid-column: 2; white-space: nowrap; font: 600 17px var(--f-body); font-variant-numeric: tabular-nums; }
+
+  /* ---------- Aviso al marcar (estilo "Halo Toast"): panel de vidrio con borde de color que brilla ---------- */
+  :root { --glass: rgba(255,255,255,.74); }
+  @media (prefers-color-scheme: dark) { :root { --glass: rgba(34,34,31,.74); } }
+  .avisos { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); width: min(440px, calc(100% - 24px)); z-index: 20; display: grid; gap: 8px; pointer-events: none; }
+  .aviso { --halo: #2fa36b; --halo-a: rgba(47,163,107,.20); --halo-b: rgba(47,163,107,.55);
+    pointer-events: auto; position: relative; overflow: hidden; display: grid; grid-template-columns: 36px 1fr 32px; gap: 12px; align-items: start;
+    padding: 14px 12px 17px 14px; border-radius: 18px; background: var(--glass); -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5);
+    border: 1.5px solid var(--halo); box-shadow: 0 0 0 4px var(--halo-a), 0 0 30px -4px var(--halo-b), 0 14px 34px -14px rgba(0,0,0,.45);
+    animation: avisoEntra .55s cubic-bezier(.2,1.35,.4,1) both; }
+  .aviso.mal { --halo: #d6453a; --halo-a: rgba(214,69,58,.20); --halo-b: rgba(214,69,58,.55); }
+  .aviso .ico { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--halo); color: #fff; font: 700 19px var(--f-body); box-shadow: 0 0 0 5px var(--halo-a); }
+  .aviso .tit { margin: 0; font: 20px/1.2 var(--f-display); padding-top: 6px; }
+  .aviso .det { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+  .aviso .x { width: 32px; height: 32px; border-radius: 50%; border: 0; background: transparent; color: var(--muted); font-size: 16px; cursor: pointer; }
+  .aviso .x:hover { background: var(--line); color: var(--ink); }
+  .aviso .barra { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--halo); transform-origin: left; animation: avisoBarra linear forwards; }
+  .aviso.sale { animation: avisoSale .3s ease-in forwards; }
+  @keyframes avisoEntra { from { transform: translateY(-130%) scale(.94); opacity: 0; } }
+  @keyframes avisoSale { to { transform: translateY(-40%) scale(.96); opacity: 0; } }
+  @keyframes avisoBarra { to { transform: scaleX(0); } }
+
+  /* ---------- Total de horas que rueda (estilo "Rolling Number", cuentakilómetros) ---------- */
+  .horas-hero { display: grid; gap: 2px; padding: 16px 18px; border-radius: 18px; background: var(--in-bg); border: 1px solid var(--line); }
+  .horas-hero small { font: 600 12px var(--f-body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .horas-hero .sub { font-size: 14px; color: var(--muted); }
+  .odo { display: inline-flex; align-items: flex-end; font: 52px/1.1 var(--f-display); color: var(--in); font-variant-numeric: tabular-nums; }
+  .odo .col { display: inline-block; width: .58em; height: 1.1em; overflow: hidden;
+    -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent); }
+  .odo .tira { display: flex; flex-direction: column; transition: transform 1.7s cubic-bezier(.22,1.28,.36,1); }
+  .odo .tira span { height: 1.1em; text-align: center; }
+  .odo .fijo { display: inline-block; }
+  .odo .unidad { font-size: .5em; margin: 0 0 .32em .18em; color: var(--muted); }
+
+  /* ---------- Tarjetas de adelantos y retiro (estilo "Shift Card") ---------- */
+  .shift { --tono: var(--info); border: 1px solid var(--line); border-radius: 22px; background: var(--card); overflow: hidden;
+    transition: box-shadow .4s, transform .4s cubic-bezier(.2,1.2,.4,1), border-color .4s; }
+  .shift.retiro { --tono: var(--in); }
+  .shift-cab { background: var(--card); display: grid; gap: 10px; width: 100%; text-align: left; font: inherit; color: var(--ink); border: 0; cursor: pointer; padding: 16px 16px 14px;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--tono) 14%, var(--card)), var(--card) 70%); }
+  .shift-fila { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; }
+  .shift-fila .av { background: var(--tono); color: var(--card); border-color: var(--tono); }
+  .shift-fila b { display: block; font-weight: 600; }
+  .shift-fila small { display: block; font-size: 13px; color: var(--muted); }
+  .shift-ver { font: 600 12px var(--f-body); padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--muted); white-space: nowrap; }
+  .shift-ver i { display: inline-block; font-style: normal; transition: transform .4s cubic-bezier(.2,1.3,.4,1); }
+  .shift-monto { display: grid; gap: 0; transform-origin: left center; transition: transform .45s cubic-bezier(.2,1.25,.4,1); }
+  .shift-monto span { font: 600 12px var(--f-body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .shift-monto b { font: 40px/1.1 var(--f-display); font-variant-numeric: tabular-nums; }
+  .shift-mas { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .5s cubic-bezier(.2,.9,.3,1); }
+  .shift-mas > div { min-height: 0; overflow: hidden; }
+  .shift-det { display: grid; gap: 10px; padding: 4px 16px 16px; }
+  .shift-det > * { opacity: 0; transform: translateY(10px); transition: opacity .35s, transform .45s cubic-bezier(.2,1.2,.4,1); }
+  .shift.abierta { box-shadow: 0 18px 40px -22px rgba(0,0,0,.45); transform: translateY(-2px); border-color: var(--tono); }
+  .shift.abierta .shift-mas { grid-template-rows: 1fr; }
+  .shift.abierta .shift-monto { transform: scale(.82); }
+  .shift.abierta .shift-ver i { transform: rotate(180deg); }
+  .shift.abierta .shift-det > * { opacity: 1; transform: none; transition-delay: calc(var(--i, 0) * 60ms + 120ms); }
+  .shift-det h4 { margin: 0; font: 600 12px var(--f-body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .aviso, .aviso.sale { animation: none; } .aviso.sale { opacity: 0; }
+    .odo .tira, .shift, .shift-monto, .shift-mas, .shift-det > *, .shift-ver i { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="warn" style="font-size:14px"><b>PRUEBA con datos inventados.</b> No es la app real: no marca nada. Tocá un nombre, poné cualquier PIN de 4 números y probá Entré / Salí y las consultas. Con el PIN <b>0000</b> te muestra el aviso de error.</p>
+  <header>
+    <img class="logo" alt="La Caleta" src="data:image/png;base64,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">
+    <div class="brand">LA CALETA<small id="saludo">Cooperativa gastronómica</small></div>
+    <div class="clock" id="clock">--:--</div>
+  </header>
+
+  <nav>
+    <button type="button" id="tabMarcar" class="on">Horarios</button>
+    <button type="button" id="tabPrecios">Precios</button>
+  </nav>
+
+  <div id="vistaMarcar" class="vista">
+    <p class="hint" id="hint">Cargando…</p>
+    <section>
+      <h2>Trabajando ahora</h2>
+      <div class="list" id="adentro"></div>
+    </section>
+    <section>
+      <h2>Tocá tu nombre</h2>
+      <div class="grid" id="todos"></div>
+    </section>
+  </div>
+
+  <div id="vistaPrecios" class="vista" hidden>
+    <div class="busca">
+      <div class="campo">
+        <input type="search" id="buscar" placeholder="¿Qué buscás? Ej: pechuga, mila, yerba" autocomplete="off" enterkeyhint="search">
+        <button type="button" id="limpiar" aria-label="Borrar búsqueda" hidden>✕</button>
+      </div>
+      <div class="chips" id="tipos">
+        <button type="button" class="chip on" data-tipo="todo">Todo</button>
+        <button type="button" class="chip" data-tipo="platos">Platos</button>
+        <button type="button" class="chip" data-tipo="mercaderia">Mercadería</button>
+      </div>
+      <div class="chips" id="rubros"></div>
+      <p class="cuenta" id="cuenta"></p>
+    </div>
+    <p class="hint" id="notaPrecios">Cargando precios…</p>
+    <div id="listaPrecios"></div>
+    <p class="hint">Listas completas en PDF (productos y recetas): <a id="linkPdf" href="#" target="_blank" rel="noopener">abrir carpeta</a></p>
+  </div>
+</div>
+<div class="sheet" id="sheet" hidden><div class="box" id="box" role="dialog" aria-modal="true"></div></div>
+<div class="avisos" id="avisos" aria-live="polite"></div>
+
+<script>
+/* Simulación de Google para la prueba: datos inventados, no guarda nada. */
+(function () {
+  var hoy = new Date(), f = function (d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  var hace = new Date(Date.now() - 3 * 3600000 - 25 * 60000);
+  var est = { personas: ["Ana Prueba", "Bruno Ejemplo", "Carla Demo", "Diego Muestra", "Eva Test", "Fede Prueba"],
+    abiertos: { "Bruno Ejemplo": { fecha: f(hace), entrada: String(hace.getHours()).padStart(2, "0") + ":" + String(hace.getMinutes()).padStart(2, "0") } },
+    sinPin: [], sinCel: [], olvidos: [] };
+  function hm() { var d = new Date(); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+  var sab = new Date(hoy); sab.setDate(hoy.getDate() - ((hoy.getDay() + 1) % 7));
+  var fns = {
+    estado: function () { return JSON.parse(JSON.stringify(est)); },
+    marcar: function (n, pin, tipo) {
+      if (pin === "0000") return { ok: false, texto: tipo === "in" ? "No estás en el club (420 m). La entrada se marca cuando llegás al club." : "PIN incorrecto. Probá de nuevo." };
+      if (tipo === "in") { est.abiertos[n] = { fecha: f(new Date()), entrada: hm() }; return { ok: true, texto: "¡Listo " + n + "! Entraste a las " + hm() + "." }; }
+      delete est.abiertos[n]; return { ok: true, texto: "¡Listo " + n + "! Saliste a las " + hm() + "." };
+    },
+    misHoras: function (n) {
+      var h = [6.5, 7, 0, 8, 7.5, 5, 4.5], t = ["11:00 a 17:30", "11:00 a 18:00", "", "17:00 a 01:00", "17:00 a 00:30", "11:00 a 16:00", "18:00 a 22:30"];
+      var dias = h.map(function (x, i) { var d = new Date(sab); d.setDate(sab.getDate() + i); return { fecha: f(d), turnos: t[i] ? [t[i]] : [], horas: x }; });
+      return { nombre: n, dias: dias, total: 38.5 };
+    },
+    misAdelantos: function (n, pin, que) {
+      if (que === "retiro") return { visible: true, lineas: [
+        { concepto: "Horas (38,5 × $7.000)", monto: "$269.500,00" }, { concepto: "Propina", monto: "$62.500,00" },
+        { concepto: "Adelantos", monto: "-$48.350,00" }, { concepto: "Cuota préstamo", monto: "-$52.000,00" },
+        { concepto: "Total a cobrar", monto: "$231.650,00", total: true },
+        { concepto: "Efectivo", monto: "$100.000,00" }, { concepto: "Transferencia", monto: "$131.650,00" }] };
+      return { visible: true, semana: "Semana del 5 al 11 de diciembre", listas: "#",
+        efectivo: [{ fecha: "06/12", concepto: "Adelanto en efectivo", monto: 20000 }],
+        consumos: [{ fecha: "08/12", concepto: "Milanesa con papas (25%)", monto: 12500 }, { fecha: "09/12", concepto: "Yerba 1 kg (al costo)", monto: 4850 }, { fecha: "10/12", concepto: "Pizza muzzarella (25%)", monto: 14000 }],
+        aFavor: [{ fecha: "10/12", concepto: "Devolución gaseosa", monto: 3000 }], total: 48350 };
+    },
+    precios: function () { return { listas: "#", platos: { nota: "Platos con 25% (precios de prueba)", filas: [["Minutas", "Milanesa con papas", "$12.500,00"], ["Pizzas", "Pizza muzzarella", "$14.000,00"]] }, mercaderia: { nota: "Mercadería al costo (precios de prueba)", filas: [["Almacén", "Yerba 1 kg", "$4.850,00"]] } }; },
+    guardarCelular: function () { return { ok: true, texto: "¡Listo! Guardamos tu celular." }; }
+  };
+  function corredor(ok, mal) {
+    var r = { withSuccessHandler: function (fn) { return corredor(fn, mal); }, withFailureHandler: function (fn) { return corredor(ok, fn); } };
+    Object.keys(fns).forEach(function (k) { r[k] = function () { var a = arguments; setTimeout(function () { try { ok && ok(fns[k].apply(null, a)); } catch (e) { mal && mal(e); } }, k === "marcar" ? 700 : 350); }; });
+    return r;
+  }
+  window.google = { script: { run: corredor(null, null) } };
+  try { localStorage.removeItem("lc_estado"); localStorage.removeItem("lc_precios2"); } catch (e) {}
+  navigator.geolocation && (navigator.geolocation.getCurrentPosition = function (ok, mal) { setTimeout(mal, 100); });
+})();
+</script>
+<script>
+var DIAS = ["Sáb", "Dom", "Lun", "Mar", "Mié", "Jue", "Vie"];
+var estado = { personas: [], abiertos: {}, sinPin: [], sinCel: [] };
+var PRECIOS = null, tipoPrecio = "todo", rubroPrecio = "";
+function guardarLocal(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function leerLocal(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
+function $(id) { return document.getElementById(id); }
+function pad2(n) { return String(n).padStart(2, "0"); }
+function hhmm(d) { return pad2(d.getHours()) + ":" + pad2(d.getMinutes()); }
+function el(t, p) { var e = document.createElement(t); Object.assign(e, p || {}); for (var i = 2; i < arguments.length; i++) e.append(arguments[i]); return e; }
+function iniciales(n) { return n.split(" ").map(function (p) { return p.charAt(0); }).join("").slice(0, 2).toUpperCase(); }
+function plata(n) { return (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function horasTxt(h) { var m = Math.round(h * 60); return Math.floor(m / 60) + ":" + pad2(m % 60); }
+function desde(a) { var f = a.fecha.split("-").map(Number), h = a.entrada.split(":").map(Number); return new Date(f[0], f[1] - 1, f[2], h[0], h[1]); }
+/* El servidor decide qué entradas son olvidos (día anterior y ya pasaron las 6, o más de 20 horas). */
+function olvidada(a) { return !!a && (estado.olvidos || []).some(function (n) { return estado.abiertos[n] === a; }); }
+function lleva(a) { var m = Math.max(0, Math.floor((Date.now() - desde(a).getTime()) / 60000)); return m < 60 ? m + " min" : Math.floor(m / 60) + " h " + (m % 60) + " min"; }
+function diaTxt(f) { var d = new Date(f + "T12:00:00"); return ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"][d.getDay()] + " " + f.slice(8) + "/" + f.slice(5, 7); }
+function vibrar() { try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) {} }
+
+function tick() {
+  var d = new Date(), h = d.getHours();
+  $("clock").textContent = hhmm(d);
+  $("saludo").textContent = h < 6 ? "Buenas noches" : h < 13 ? "Buen día" : h < 20 ? "Buenas tardes" : "Buenas noches";
+}
+tick(); setInterval(tick, 15000);
+
+/* ---------- pestañas ---------- */
+function mostrarVista(cual) {
+  $("tabMarcar").className = cual === "marcar" ? "on" : "";
+  $("tabPrecios").className = cual === "precios" ? "on" : "";
+  $("vistaMarcar").hidden = cual !== "marcar";
+  $("vistaPrecios").hidden = cual !== "precios";
+  if (cual === "precios" && !PRECIOS) cargarPrecios();
+}
+$("tabMarcar").onclick = function () { mostrarVista("marcar"); };
+$("tabPrecios").onclick = function () { mostrarVista("precios"); };
+
+/* ---------- horarios ---------- */
+var primeraVez = true;
+/* Le avisa a la página de La Caleta (WordPress) que la app cargó bien, para que no muestre el botón de "¿No carga?". */
+try { window.top.postMessage("lacaleta-app-ok", "*"); } catch (e) {}
+function cargar() {
+  google.script.run.withSuccessHandler(function (e) {
+    estado = e; dibujar(); guardarLocal("lc_estado", e);
+    if (primeraVez) { primeraVez = false; if (!PRECIOS) cargarPrecios(); }
+  })
+    .withFailureHandler(function (err) { $("hint").hidden = false; $("hint").textContent = "No se pudo cargar: " + err.message; }).estado();
+}
+function tarjeta(n) {
+  var a = estado.abiertos[n], olv = olvidada(a);
+  var b = el("button", { type: "button", className: "person" + (olv ? " olvido" : a ? " inside" : "") },
+    el("span", { className: "av", textContent: iniciales(n) }),
+    el("span", {}, el("b", { textContent: n }), el("small", { textContent: olv ? "⚠ Falta marcar la salida" : a ? "Adentro hace " + lleva(a) : "Afuera" })));
+  b.onclick = function () { abrir(n); };
+  return b;
+}
+function dibujar() {
+  $("hint").hidden = true;
+  var ad = $("adentro"), to = $("todos"); ad.textContent = ""; to.textContent = "";
+  var dentro = estado.personas.filter(function (n) { return estado.abiertos[n]; })
+    .sort(function (x, y) { return desde(estado.abiertos[x]) - desde(estado.abiertos[y]); });
+  if (!dentro.length) ad.append(el("p", { className: "empty", textContent: "Nadie marcó entrada todavía." }));
+  dentro.forEach(function (n) { ad.append(tarjeta(n)); });
+  estado.personas.filter(function (n) { return !estado.abiertos[n]; }).forEach(function (n) { to.append(tarjeta(n)); });
+}
+function cerrar() { $("sheet").hidden = true; $("box").textContent = ""; cargar(); }
+$("sheet").addEventListener("click", function (e) { if (e.target.id === "sheet") cerrar(); });
+document.addEventListener("keydown", function (e) { if (e.key === "Escape") cerrar(); });
+
+/* Aviso arriba de la pantalla (estilo Halo Toast). tipo "ok" = verde, "mal" = rojo. ms = 0: queda hasta tocar la X. */
+function aviso(tipo, titulo, detalle, ms) {
+  var x = el("button", { type: "button", className: "x", textContent: "✕", ariaLabel: "Cerrar aviso" });
+  var a = el("div", { className: "aviso" + (tipo === "mal" ? " mal" : "") },
+    el("span", { className: "ico", textContent: tipo === "mal" ? "!" : "✓", ariaHidden: "true" }),
+    el("div", {}, el("p", { className: "tit", textContent: titulo }), detalle ? el("p", { className: "det", textContent: detalle }) : ""), x);
+  a.setAttribute("role", tipo === "mal" ? "alert" : "status");
+  if (ms) { var b = el("span", { className: "barra" }); b.style.animationDuration = ms + "ms"; a.append(b); }
+  var ido = false, timer = null;
+  function irse() {
+    if (ido) return; ido = true; clearTimeout(timer); a.classList.add("sale");
+    setTimeout(function () { a.remove(); }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 300);
+  }
+  x.onclick = irse;
+  if (ms) timer = setTimeout(irse, ms);
+  $("avisos").prepend(a);
+  return a;
+}
+/* Marcó bien: se cierra la ventana y aparece el aviso verde. Si tiene el PIN nuevo, el aviso queda hasta que lo cierre. */
+function exito(texto, detalle) {
+  vibrar(); cerrar();
+  aviso("ok", texto, detalle, /PIN/.test(detalle || "") ? 0 : detalle ? 7000 : 4000);
+}
+/* No se pudo marcar: aviso rojo y la ventana queda abierta para probar de nuevo. */
+function fallo(texto) { vibrar(); aviso("mal", "No se pudo marcar", texto, 7000); }
+
+/* Número que rueda como un cuentakilómetros (estilo Rolling Number). Cada cifra sube desde 0 con un rebote suave. */
+function rodar(valor, decimales, unidad) {
+  var txt = Number(valor || 0).toLocaleString("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: decimales });
+  var caja = el("span", { className: "odo", ariaLabel: txt + " " + unidad }), tiras = [];
+  txt.split("").forEach(function (c) {
+    if (!/[0-9]/.test(c)) { caja.append(el("span", { className: "fijo", textContent: c, ariaHidden: "true" })); return; }
+    var tira = el("span", { className: "tira" });
+    for (var v = 0; v < 2; v++) for (var d = 0; d < 10; d++) tira.append(el("span", { textContent: d }));
+    caja.append(el("span", { className: "col", ariaHidden: "true" }, tira));
+    tiras.push([tira, 10 + Number(c)]);   // da una vuelta entera antes de quedar en su número
+  });
+  caja.append(el("span", { className: "unidad", textContent: unidad, ariaHidden: "true" }));
+  caja.arrancar = function () {
+    requestAnimationFrame(function () { requestAnimationFrame(function () {
+      tiras.forEach(function (t, i) { t[0].style.transitionDelay = (i * 90) + "ms"; t[0].style.transform = "translateY(-" + (t[1] * 5) + "%)"; });
+    }); });
+  };
+  return caja;
+}
+
+/* Tarjeta que se abre al tocarla (estilo Shift Card): en reposo, nombre y total grande; abierta, el detalle. */
+function tarjetaShift(clase, nombre, etiqueta, rotulo, monto, detalle) {
+  var det = el("div", { className: "shift-det" });
+  detalle.forEach(function (d, i) { d.style.setProperty("--i", i); det.append(d); });
+  var ver = el("span", { className: "shift-ver" }, "Ver detalle ", el("i", { textContent: "▾" }));
+  var cab = el("button", { type: "button", className: "shift-cab", ariaExpanded: "false" },
+    el("span", { className: "shift-fila" }, el("span", { className: "av", textContent: iniciales(nombre) }), el("span", {}, el("b", { textContent: nombre }), el("small", { textContent: etiqueta })), ver),
+    el("span", { className: "shift-monto" }, el("span", { textContent: rotulo }), el("b", { textContent: monto })));
+  var t = el("div", { className: "shift " + clase }, cab, el("div", { className: "shift-mas" }, el("div", {}, det)));
+  cab.onclick = function () {
+    var abierta = t.classList.toggle("abierta");
+    cab.setAttribute("aria-expanded", abierta ? "true" : "false");
+    ver.firstChild.textContent = abierta ? "Ocultar " : "Ver detalle ";
+  };
+  return t;
+}
+
+/* Campo de hora simple: se escriben los 4 números y los dos puntos se ponen solos (16:00). */
+function campoHora(id) {
+  var c = el("input", { type: "text", id: id, className: "hora", inputMode: "numeric", placeholder: "16:00", maxLength: 5, autocomplete: "off", enterKeyHint: "done" });
+  c.addEventListener("input", function () {
+    var d = c.value.replace(/[^0-9]/g, "").slice(0, 4);
+    c.value = d.length > 2 ? d.slice(0, 2) + ":" + d.slice(2) : d;
+  });
+  return c;
+}
+function horaOk(v) { return /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(v); }
+
+function abrir(n) {
+  var a = estado.abiertos[n], olv = olvidada(a), nuevo = (estado.sinPin || []).indexOf(n) >= 0;
+  var box = $("box"); box.textContent = "";
+  var pin = "";
+  var dots = el("div", { className: "pin" }, el("span"), el("span"), el("span"), el("span"));
+  function pintar() { Array.prototype.forEach.call(dots.children, function (s, i) { s.className = i < pin.length ? "on" : ""; }); }
+  var teclas = el("div", { className: "pad" });
+  ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "←"].forEach(function (k) {
+    var b = el("button", { type: "button", textContent: k, disabled: !k });
+    if (!k) b.style.visibility = "hidden";
+    b.onclick = function () { if (k === "←") pin = pin.slice(0, -1); else if (pin.length < 4) pin += k; pintar(); };
+    teclas.append(b);
+  });
+  var msg = el("div", { className: "msg", hidden: true });
+  var zona = el("div");
+  function mostrar(t, err) { msg.textContent = t; msg.className = "msg" + (err ? " err" : ""); msg.hidden = false; }
+  function pinOk() { if (pin.length !== 4) { mostrar("Poné tus 4 números.", true); return false; } return true; }
+  var hint = el("p", { className: "hint", textContent: nuevo
+    ? "Primera vez: elegí 4 números que te acuerdes. Ese va a ser tu PIN."
+    : a ? "Entraste a las " + a.entrada + ". Poné tu PIN y tocá Salí." : "Poné tu PIN y tocá Entré." });
+
+  var acciones;
+  if (olv) {
+    var hora = campoHora("horaOlvido");
+    var guardar = el("button", { type: "button", className: "solo b-out", textContent: "Guardar salida" });
+    guardar.onclick = function () {
+      if (!pinOk()) return;
+      if (!horaOk(hora.value)) { mostrar("Poné la hora en que saliste con 4 números, por ejemplo 16:00.", true); return; }
+      guardar.disabled = true;
+      google.script.run.withSuccessHandler(function (r) { if (r.ok) exito("Salida marcada " + hora.value, "Matías la va a revisar."); else { msg.hidden = true; fallo(r.texto); guardar.disabled = false; } })
+        .withFailureHandler(function (err) { msg.hidden = true; fallo(err.message); guardar.disabled = false; }).marcar(n, pin, "olvido", null, hora.value);
+    };
+    hint = el("p", { className: "warn", textContent: "Te olvidaste de marcar la salida del " + diaTxt(a.fecha) + " (entraste a las " + a.entrada + "). Poné tu PIN y la hora en que saliste." });
+    acciones = el("div", { style: "display:grid;gap:10px" }, el("label", { className: "hint", htmlFor: "horaOlvido", textContent: "Hora de salida (4 números, ej. 16:00)" }), hora, guardar);
+  } else {
+    var pideCel = (estado.sinCel || []).indexOf(n) >= 0;
+    var cel = el("input", { type: "tel", id: "cel", placeholder: "Ej: 341 5123456", inputMode: "numeric", autocomplete: "tel", enterKeyHint: "done" });
+    var guardarCel = el("button", { type: "button", className: "solo", textContent: "Guardar celular", style: "background:var(--info);color:var(--info-ink)" });
+    guardarCel.onclick = function () {
+      if (!pinOk()) return;
+      var numero = cel.value.replace(/[^0-9]/g, "");
+      if (numero.length !== 10) { mostrar("Tienen que ser 10 números: código de área sin 0 y el número sin 15 (ej. 341 5123456).", true); return; }
+      guardarCel.disabled = true;
+      google.script.run.withSuccessHandler(function (r) {
+        mostrar(r.texto, !r.ok);
+        if (r.ok) { pideCel = false; cajaCel.hidden = true; estado.sinCel = (estado.sinCel || []).filter(function (x) { return x !== n; }); estado.sinPin = (estado.sinPin || []).filter(function (x) { return x !== n; }); }
+        else guardarCel.disabled = false;
+      }).withFailureHandler(function (err) { mostrar(err.message, true); guardarCel.disabled = false; }).guardarCelular(n, pin, numero);
+    };
+    cel.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); cel.blur(); guardarCel.click(); } });
+    var bin = el("button", { type: "button", className: "b-in", textContent: "Entré", disabled: !!a });
+    var bout = el("button", { type: "button", className: "b-out", textContent: "Salí", disabled: !a });
+    // Salida desde afuera del club: el servidor pide la hora en que salió
+    var horaAfuera = campoHora("horaAfuera"), posAfuera = null;
+    var guardarAfuera = el("button", { type: "button", className: "solo b-out", textContent: "Guardar salida a esa hora" });
+    var cajaAfuera = el("div", { style: "display:grid;gap:10px", hidden: true },
+      el("label", { className: "hint", htmlFor: "horaAfuera", textContent: "Hora en que saliste (4 números, ej. 16:00)" }), horaAfuera, guardarAfuera);
+    guardarAfuera.onclick = function () {
+      if (!pinOk()) return;
+      if (!horaOk(horaAfuera.value)) { mostrar("Poné la hora en que saliste con 4 números, por ejemplo 16:00.", true); return; }
+      guardarAfuera.disabled = true;
+      google.script.run.withSuccessHandler(function (r) {
+        if (!r.ok) { msg.hidden = true; fallo(r.texto); guardarAfuera.disabled = false; return; }
+        exito("Salida marcada " + horaAfuera.value, "Como la cargaste a mano, Matías la va a revisar.");
+      }).withFailureHandler(function (err) { msg.hidden = true; fallo(err.message); guardarAfuera.disabled = false; }).marcar(n, pin, "out", posAfuera, horaAfuera.value, "");
+    };
+    horaAfuera.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); horaAfuera.blur(); guardarAfuera.click(); } });
+    var enviar = function (tipo, btn) {
+      if (!pinOk()) return;
+      var numero = cel.value.replace(/[^0-9]/g, "");
+      if (pideCel && numero.length !== 10) { mostrar("Primero poné tu celular y tocá Guardar celular.", true); return; }
+      btn.disabled = true; mostrar("Guardando… (buscando tu ubicación)", false);
+      ubicacion(function (pos) {
+        google.script.run.withSuccessHandler(function (r) {
+          if (!r.ok && r.pideHora) { posAfuera = pos; mostrar(r.texto, true); cajaAfuera.hidden = false; horaAfuera.focus(); return; }
+          if (!r.ok) { msg.hidden = true; fallo(r.texto); btn.disabled = false; return; }
+          var partes = r.texto.split(". ");
+          var titulo = partes[0].replace("¡Listo " + n + "! ", "").replace(/^Entraste a las /, "Entrada marcada ").replace(/^Saliste a las /, "Salida marcada ").replace(/^Quedó tu salida a las /, "Salida marcada ").replace(/\.$/, "");
+          exito(titulo, partes.slice(1).join(". "));
+        }).withFailureHandler(function (err) { msg.hidden = true; fallo(err.message); btn.disabled = false; }).marcar(n, pin, tipo, pos, null, pideCel ? numero : "");
+      });
+    };
+    bin.onclick = function () { enviar("in", bin); };
+    bout.onclick = function () { enviar("out", bout); };
+    acciones = el("div", { style: "display:grid;gap:14px" }, el("div", { className: "big" }, bin, bout), cajaAfuera);
+    var cajaCel = el("div", { style: "display:grid;gap:10px" },
+      el("label", { className: "hint", htmlFor: "cel", textContent: "Primero poné tu PIN y tu celular (una sola vez), para avisarte por WhatsApp si te olvidás de marcar:" }), cel, guardarCel);
+    if (pideCel) acciones = el("div", { style: "display:grid;gap:14px" }, cajaCel, acciones);
+  }
+
+  var verHoras = el("button", { type: "button", textContent: "🕒 Mis horas" });
+  var verAdel = el("button", { type: "button", textContent: "💵 Mis adelantos" });
+  var verRet = el("button", { type: "button", textContent: "💰 Mi retiro de la semana" });
+  verRet.onclick = function () {
+    if (!pinOk()) return;
+    verRet.disabled = true;
+    zona.textContent = ""; zona.append(el("div", { className: "panel" }, el("p", { className: "hint", textContent: "Buscando tu retiro… puede tardar unos segundos." })));
+    google.script.run.withSuccessHandler(function (r) {
+      verRet.disabled = false; msg.hidden = true; zona.textContent = "";
+      if (!r.visible) { zona.append(el("div", { className: "panel" }, el("h4", { textContent: "Mi retiro de la semana" }), el("p", { className: "hint", textContent: "Los retiros de la semana todavía no están listos. Se publican cuando la tesorera termina de cargarlos." }))); return; }
+      if (r.error) { zona.append(el("div", { className: "panel" }, el("h4", { textContent: "Mi retiro de la semana" }), el("p", { className: "hint", textContent: r.error }))); return; }
+      var det = [], t = el("table"), principal = null;
+      r.lineas.forEach(function (x) {
+        if (x.total) { if (!principal) principal = x; det.push(t, el("div", { className: "total" }, el("span", { textContent: x.concepto || "Total" }), el("b", { textContent: x.monto }))); t = el("table"); return; }
+        var tr = t.insertRow(); tr.append(el("td", { textContent: x.concepto }), el("td", { className: "m", textContent: x.monto }));
+      });
+      det.push(t);
+      zona.append(el("div", { className: "panel" }, tarjetaShift("retiro", n, "Mi retiro de la semana", principal ? principal.concepto || "Total" : "Total", principal ? principal.monto : "—", det)));
+    }).withFailureHandler(function (err) { verRet.disabled = false; mostrar(err.message, true); }).misAdelantos(n, pin, "retiro");
+  };
+  verHoras.onclick = function () {
+    if (!pinOk()) return;
+    verHoras.disabled = true;
+    zona.textContent = ""; zona.append(el("div", { className: "panel" }, el("p", { className: "hint", textContent: "Buscando tus horas…" })));
+    google.script.run.withSuccessHandler(function (r) {
+      verHoras.disabled = false; msg.hidden = true;
+      var t = el("table");
+      r.dias.forEach(function (d, i) {
+        var tr = t.insertRow();
+        tr.append(el("td", { className: "f", textContent: DIAS[i] + " " + d.fecha.slice(8) }), el("td", { textContent: d.turnos.join(", ") || "—" }), el("td", { className: "m", textContent: d.horas ? horasTxt(d.horas) : "" }));
+      });
+      var odo = rodar(r.total, 1, "h");
+      zona.textContent = ""; zona.append(el("div", { className: "panel" }, el("h4", { textContent: "Mis horas · semana de sábado a viernes" }),
+        el("div", { className: "horas-hero" }, el("small", { textContent: "Total de la semana" }), odo, el("span", { className: "sub", textContent: horasTxt(r.total).replace(":", " h ") + " min" })), t));
+      odo.arrancar();
+    }).withFailureHandler(function (err) { verHoras.disabled = false; mostrar(err.message, true); }).misHoras(n, pin);
+  };
+  verAdel.onclick = function () {
+    if (!pinOk()) return;
+    verAdel.disabled = true;
+    zona.textContent = ""; zona.append(el("div", { className: "panel" }, el("p", { className: "hint", textContent: "Buscando tus adelantos… puede tardar unos segundos." })));
+    google.script.run.withSuccessHandler(function (r) {
+      verAdel.disabled = false; msg.hidden = true; zona.textContent = "";
+      if (!r.visible) { zona.append(el("div", { className: "panel" }, el("h4", { textContent: "Mis adelantos" }), el("p", { className: "hint", textContent: "Los adelantos de la semana todavía no están listos. Se publican los jueves a la noche." }))); return; }
+      if (r.error) { zona.append(el("div", { className: "panel" }, el("p", { className: "hint", textContent: r.error }))); return; }
+      var det = [];
+      var bloque = function (titulo, filas) {
+        if (!filas.length) return;
+        det.push(el("h4", { textContent: titulo }));
+        var t = el("table");
+        filas.forEach(function (x) { var tr = t.insertRow(); tr.append(el("td", { className: "f", textContent: x.fecha }), el("td", { textContent: x.concepto }), el("td", { className: "m", textContent: plata(x.monto) })); });
+        det.push(t);
+      };
+      bloque("Efectivo", r.efectivo);
+      bloque("Consumos", r.consumos);
+      bloque("A favor", r.aFavor);
+      det.push(el("p", { className: "hint" }, "Precios completos en PDF: ", el("a", { href: r.listas, target: "_blank", rel: "noopener", textContent: "abrir carpeta" })));
+      zona.append(el("div", { className: "panel" }, tarjetaShift("adelantos", n, r.semana, "Total de la semana", plata(r.total), det)));
+    }).withFailureHandler(function (err) { verAdel.disabled = false; mostrar(err.message, true); }).misAdelantos(n, pin);
+  };
+
+  var cerrarB = el("button", { type: "button", className: "close", textContent: "Cerrar" }); cerrarB.onclick = cerrar;
+  box.append(el("h3", { textContent: n }), hint, dots, teclas, acciones, msg,
+    el("div", { className: "consultas" }, el("h2", { textContent: "Consultar (no marca nada)" }), el("div", { className: "two" }, verHoras, verAdel), verRet), zona, cerrarB);
+  $("sheet").hidden = false;
+}
+
+/* Pide la ubicación solo al marcar. Si no hay permiso o tarda, marca igual sin ubicación. */
+function ubicacion(listo) {
+  var hecho = false;
+  function fin(p) { if (!hecho) { hecho = true; listo(p); } }
+  setTimeout(function () { fin(null); }, 9000);
+  try {
+    navigator.geolocation.getCurrentPosition(
+      function (p) { fin({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }); },
+      function () { fin(null); }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+  } catch (e) { fin(null); }
+}
+
+/* ---------- precios ---------- */
+var INDICE = [];
+function sinTildes(s) { return String(s).toLowerCase().replace(/[áàä]/g, "a").replace(/[éèë]/g, "e").replace(/[íìï]/g, "i").replace(/[óòö]/g, "o").replace(/[úùü]/g, "u").replace(/ñ/g, "n"); }
+function raiz(p) { return p.length > 4 ? p.replace(/(es|s)$/, "") : p; }
+function armarIndice() {
+  INDICE = [];
+  [["platos", "Plato"], ["mercaderia", "Producto"]].forEach(function (t) {
+    (PRECIOS[t[0]].filas || []).forEach(function (f) { INDICE.push({ tipo: t[0], etiqueta: t[1], rubro: f[0], nombre: f[1], precio: f[2], texto: sinTildes(f[1] + " " + f[0]), nom: sinTildes(f[1]) }); });
+  });
+}
+function usarPrecios(r) {
+  PRECIOS = r; $("linkPdf").href = r.listas; armarIndice(); dibujarRubros(); dibujarPrecios();
+}
+function cargarPrecios() {
+  var guardado = leerLocal("lc_precios2");
+  if (guardado && !PRECIOS) usarPrecios(guardado);
+  google.script.run.withSuccessHandler(function (r) { guardarLocal("lc_precios2", r); usarPrecios(r); })
+    .withFailureHandler(function (err) { if (!PRECIOS) $("notaPrecios").textContent = "No se pudieron cargar los precios: " + err.message; }).precios();
+}
+function dibujarRubros() {
+  var box = $("rubros"); box.textContent = "";
+  if (tipoPrecio === "todo") { box.hidden = true; rubroPrecio = ""; return; }
+  box.hidden = false;
+  var vistos = [];
+  INDICE.forEach(function (x) { if (x.tipo === tipoPrecio && vistos.indexOf(x.rubro) < 0) vistos.push(x.rubro); });
+  [""].concat(vistos).forEach(function (r) {
+    var b = el("button", { type: "button", className: "chip" + (r === rubroPrecio ? " on" : ""), textContent: r || "Todos" });
+    b.onclick = function () { rubroPrecio = r; dibujarRubros(); dibujarPrecios(); };
+    box.append(b);
+  });
+}
+/* Pinta en negrita las palabras buscadas dentro del nombre, sin usar HTML. */
+function resaltar(nombre, palabras) {
+  var s = el("span", { className: "nom" }), base = sinTildes(nombre), marcas = [];
+  palabras.forEach(function (p) { var k = base.indexOf(p); if (k >= 0) marcas.push([k, k + p.length]); });
+  marcas.sort(function (a, b) { return a[0] - b[0]; });
+  var pos = 0;
+  marcas.forEach(function (m) { if (m[0] < pos) return; s.append(nombre.slice(pos, m[0]), el("b", { textContent: nombre.slice(m[0], m[1]) })); pos = m[1]; });
+  s.append(nombre.slice(pos));
+  return s;
+}
+function dibujarPrecios() {
+  if (!PRECIOS) return;
+  var q = sinTildes($("buscar").value.trim()), palabras = q ? q.split(/[^a-z0-9]+/).filter(Boolean).map(raiz) : [];
+  $("limpiar").hidden = !q;
+  var notas = [];
+  if (tipoPrecio !== "mercaderia") notas.push(PRECIOS.platos.nota);
+  if (tipoPrecio !== "platos") notas.push(PRECIOS.mercaderia.nota);
+  $("notaPrecios").textContent = notas.join(" · ");
+  var lista = INDICE.filter(function (x) {
+    if (tipoPrecio !== "todo" && x.tipo !== tipoPrecio) return false;
+    if (rubroPrecio && x.rubro !== rubroPrecio) return false;
+    return palabras.every(function (p) { return x.texto.indexOf(p) >= 0; });
+  });
+  if (palabras.length) {
+    var puntos = function (x) { var n = 0; if (x.nom.indexOf(palabras[0]) === 0) n += 3; palabras.forEach(function (p) { if ((" " + x.nom).indexOf(" " + p) >= 0) n += 2; else if (x.nom.indexOf(p) >= 0) n += 1; }); return n; };
+    lista.sort(function (a, b) { return puntos(b) - puntos(a) || a.nombre.localeCompare(b.nombre); });
+  }
+  var box = $("listaPrecios"); box.textContent = "";
+  $("cuenta").textContent = !q && tipoPrecio === "todo" ? "Escribí lo que buscás o elegí Platos o Mercadería." : lista.length === 1 ? "1 resultado" : lista.length + " resultados";
+  if (!q && tipoPrecio === "todo") return;
+  var ultimo = null, max = 150;
+  lista.slice(0, max).forEach(function (x) {
+    if (!palabras.length && x.rubro !== ultimo) { box.append(el("p", { className: "rubro", textContent: x.rubro })); ultimo = x.rubro; }
+    var fila = el("div", { className: "precio" }, resaltar(x.nombre, palabras), el("span", { className: "tag", textContent: x.etiqueta + " · " + x.rubro }), el("span", { className: "val", textContent: x.precio }));
+    fila.onclick = function () {
+      $("buscar").blur();
+      Array.prototype.forEach.call(box.querySelectorAll(".elegido"), function (o) { o.classList.remove("elegido"); });
+      fila.classList.add("elegido");
+      setTimeout(function () { fila.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, 300);
+    };
+    box.append(fila);
+  });
+  if (lista.length > max) box.append(el("p", { className: "hint", textContent: "Hay más resultados: escribí una palabra más para achicar la lista." }));
+  if (!lista.length) box.append(el("p", { className: "hint", textContent: "No encontré nada. Probá con otra palabra (ej. “mila” en vez de “milanesa napolitana”)." }));
+}
+var esperaBusqueda = null;
+$("buscar").addEventListener("input", function () { clearTimeout(esperaBusqueda); esperaBusqueda = setTimeout(dibujarPrecios, 120); });
+/* El teclado del celular tapa los resultados: se esconde al tocar Buscar o al deslizar la lista. */
+function caja() { return $("vistaPrecios").querySelector(".busca"); }
+function irAResultados() {
+  clearTimeout(esperaBusqueda); dibujarPrecios(); $("buscar").blur();
+  setTimeout(function () { $("listaPrecios").scrollIntoView({ behavior: "smooth", block: "start" }); }, 300);
+}
+$("buscar").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); irAResultados(); } });
+$("buscar").addEventListener("search", irAResultados);
+$("buscar").addEventListener("focus", function () { caja().classList.add("escribiendo"); caja().classList.remove("compacta"); });
+$("buscar").addEventListener("blur", function () { caja().classList.remove("escribiendo"); caja().classList.toggle("compacta", !!$("buscar").value.trim()); });
+$("listaPrecios").addEventListener("touchstart", function () { if (document.activeElement === $("buscar")) $("buscar").blur(); }, { passive: true });
+$("limpiar").onclick = function () { caja().classList.remove("compacta"); $("buscar").value = ""; dibujarPrecios(); $("buscar").focus(); };
+Array.prototype.forEach.call($("tipos").children, function (b) {
+  b.onclick = function () {
+    tipoPrecio = b.getAttribute("data-tipo"); rubroPrecio = "";
+    Array.prototype.forEach.call($("tipos").children, function (o) { o.className = "chip" + (o === b ? " on" : ""); });
+    dibujarRubros(); dibujarPrecios();
+  };
+});
+
+/* Arranque: se muestra al instante lo último guardado en este celular y después se actualiza. */
+try { localStorage.removeItem("lc_precios"); } catch (e) {}
+(function () { var e = leerLocal("lc_estado"); if (e && e.personas) { estado = e; dibujar(); } })();
+cargar(); setInterval(cargar, 60000);
+</script>
+</body>
+</html>
