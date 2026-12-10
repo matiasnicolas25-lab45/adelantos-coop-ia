@@ -67,7 +67,7 @@ Nombres exactos de pestaña (varios tienen espacio al final):
 8. Cumpleaños del ciclo (Mat avisa; si no avisa, no hubo).
 9. Revisar topes de efectivo.
 10. Poner CONFIG B5 de "Horarios La Caleta" en **SÍ** para que los socios vean la semana en la app (sección 7).
-11. **Un solo mail a Mat con las dudas**, corto: una línea por duda con lo que se cargó, el monto y la alternativa, para que conteste "ok" o corrija. Nunca dos opciones sin una elegida.
+11. **Un solo mail a Mat solo con dudas de verdad** (Mat, 10/12/2026: 15 dudas "es demasiado"; lo que sale de la tabla 4.1, la lista, la ficha o un remito NO es duda y no va en el mail). Corto: una línea por duda con lo que se cargó, el monto y la alternativa, para que conteste "ok" o corrija. Nunca dos opciones sin una elegida.
 
 ---
 
@@ -99,6 +99,23 @@ Nombres exactos de pestaña (varios tienen espacio al final):
 | pan de chipá | el pan solo de la ficha del sándwich de chipá |
 | producto con nombre de proveedor ("factura de la tranquera") sin factura en Drive | precio de la lista y avisar |
 | plato sin ficha con ese nombre | la ficha más parecida, cambiando el ingrediente principal, y avisar cómo se armó |
+| fideos de promo | Talla promo (por kg) |
+| sándwich de mila con J&Q | Fam mila J&Q |
+| flan de coco | Flan coco y leche de coco |
+| pancitos brioche | brioche 30 g de la ficha (BRIOCHE QUESO CREMA Y SALMON) + 25% |
+| queso crema (sin marca) | Lodiser (el de las fichas) |
+| lata Schweppes / "swep" | tónica Schweppes lata |
+| Heineken (sin tamaño) | lata 473 |
+| agua 500 | Cristal 500 ml |
+| oliva del árbol (sin tamaño) | envase 1/2 L |
+| barrita | Cereal Mix 26 g |
+| chocolatadita | Chocolatada Baggio 200 ml |
+| coca zero chica | Coca chica |
+| planchas de sándwich simples | Miga J&Q por plancha |
+| patitas 1 bolsa | 1 kg ($9.600) |
+| "$X se lo dan a [otro socio]" | se carga a quien lo pidió |
+| "Devuelvo $X" (con o sin motivo) | devolución (HABER) |
+| algo que figura en un remito del mismo día (carnicería, Frío Net) | el precio del remito |
 
 ### Equivalencias fijas
 
