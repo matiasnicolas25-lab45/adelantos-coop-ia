@@ -314,9 +314,26 @@ function misAdelantos(nombre, pin, que) {
   if (ver !== "SÍ" && ver !== "SI") return { visible: false };
   const cache = CacheService.getScriptCache(), clave = "adel_" + p.fila, guardado = cache.get(clave);
   if (guardado) return JSON.parse(guardado);
+  const out = calcularAdelantos(p, SpreadsheetApp.openById(ADELANTOS_ID).getSheets());
+  try { cache.put(clave, JSON.stringify(out), 600); } catch (e) {}
+  return out;
+}
+
+/** Deja calculados los adelantos de todos (lo corre el reloj de 10 minutos), así la app los muestra al instante. */
+function prepararAdelantos() {
+  const ver = String(libro().getSheetByName("CONFIG").getRange("B5").getDisplayValue()).trim().toUpperCase();
+  if (ver !== "SÍ" && ver !== "SI") return;
+  const hojas = SpreadsheetApp.openById(ADELANTOS_ID).getSheets(), cache = CacheService.getScriptCache(), todo = {};
+  leerPersonal().filter(p => p.activo).forEach(p => {
+    try { todo["adel_" + p.fila] = JSON.stringify(calcularAdelantos(p, hojas)); } catch (e) { console.log("Adelantos de " + p.nombre + ": " + e.message); }
+  });
+  try { cache.putAll(todo, 1200); } catch (e) {}
+}
+
+/** Los adelantos de la semana de una persona, leídos de su pestaña (`hojas` = pestañas de la planilla de adelantos). */
+function calcularAdelantos(p, hojas) {
   const buscada = PESTANAS[p.nombre] || p.nombre.toLowerCase();
-  const ss = SpreadsheetApp.openById(ADELANTOS_ID);
-  const hoja = ss.getSheets().find(h => h.getName().trim().toLowerCase() === buscada);
+  const hoja = hojas.find(h => h.getName().trim().toLowerCase() === buscada);
   if (!hoja) return { visible: true, error: "No encuentro tu pestaña en la planilla de adelantos." };
   // Solo las últimas 120 filas: la semana actual siempre está al final y leer toda la pestaña tarda.
   const ultima = hoja.getLastRow(), desdeFila = Math.max(1, ultima - 119);
@@ -346,9 +363,7 @@ function misAdelantos(nombre, pin, que) {
     else if (saldoAnterior <= -1) aFavor.unshift({ fecha: "", concepto: "Saldo a favor de la semana anterior", monto: -saldoAnterior });
     if (Math.abs(saldoAnterior) >= 1) total = saldoFinal;
   }
-  const out = { visible: true, semana, efectivo, consumos, aFavor, total, listas: LISTAS_PDF };
-  try { cache.put(clave, JSON.stringify(out), 600); } catch (e) {}
-  return out;
+  return { visible: true, semana, efectivo, consumos, aFavor, total, listas: LISTAS_PDF };
 }
 
 /**
@@ -622,6 +637,7 @@ function activarAvisos() {
 function mantenerDespierta() {
   try { CacheService.getScriptCache().remove("estado"); estado(); precios(); } catch (e) {}
   try { revisarComprobantes(); } catch (e) { console.log("Comprobantes: " + e.message); }
+  try { prepararAdelantos(); } catch (e) { console.log("Adelantos: " + e.message); }
   try { const faltan = revisarPermisos(); if (faltan.length) avisarPermisos(faltan); } catch (e) { console.log("Permisos: " + e.message); }
 }
 
