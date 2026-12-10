@@ -105,7 +105,7 @@ Nombres exactos de pestaña (varios tienen espacio al final):
 | pancitos brioche | brioche 30 g de la ficha (BRIOCHE QUESO CREMA Y SALMON) + 25% |
 | queso crema (sin marca) | Lodiser (el de las fichas) |
 | lata Schweppes / "swep" | tónica Schweppes lata |
-| Heineken (sin tamaño) | lata 473 |
+| Heineken (sin tamaño) | la grande, Heineken 1 L (Mat, 10/12) |
 | agua 500 | Cristal 500 ml |
 | oliva del árbol (sin tamaño) | envase 1/2 L |
 | barrita | Cereal Mix 26 g |
