@@ -995,7 +995,7 @@ const PANTALLA = `<!DOCTYPE html>
   .shift-fila .av { background: var(--tono); color: var(--card); border-color: var(--tono); }
   .shift-fila b { display: block; font-weight: 600; }
   .shift-fila small { display: block; font-size: 13px; color: var(--muted); }
-  .shift-ver { font: 600 12px var(--f-body); padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--muted); white-space: nowrap; }
+  .shift-ver { font: 700 15px var(--f-body); padding: 9px 14px; border-radius: 999px; border: 0; background: var(--info); color: var(--info-ink); white-space: nowrap; }
   .shift-ver i { display: inline-block; font-style: normal; transition: transform .4s cubic-bezier(.2,1.3,.4,1); }
   .shift-monto { display: grid; gap: 0; transform-origin: left center; transition: transform .45s cubic-bezier(.2,1.25,.4,1); }
   .shift-monto span { font: 600 12px var(--f-body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
