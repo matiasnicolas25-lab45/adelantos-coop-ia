@@ -67,7 +67,7 @@ function avisosCelular() {
     // adelantos, automático: cuando la semana nueva ("SEMANA DEL …") ya está en todas las pestañas de la planilla de
     // adelantos y "Mostrar adelantos" está en SÍ, aviso a todos una sola vez por semana (no hace falta tocar CONFIG).
     const verAdel = conf.find(x => String(x[0]).trim().indexOf("Mostrar adelantos") === 0);
-    if (verAdel && /^s/i.test(String(verAdel[1]).trim())) {
+    if (verAdel && /^s/i.test(String(verAdel[1]).trim())) try {
       const sem = semanaLista(ultimasSemanas(), new Date());
       if (sem && props.getProperty("adel:semana") !== sem) {
         const yaAvisado = pub.avisos.some(x => /adelantos/.test(x.titulo));   // si recién pasó de NO a SÍ, ya salió el aviso
@@ -78,7 +78,7 @@ function avisosCelular() {
         }
         props.setProperty("adel:semana", sem);   // la primera vez solo se anota la semana actual, sin avisar
       }
-    }
+    } catch (e) { console.log("No se pudo revisar la semana de adelantos: " + e.message); }   // que no frene la prueba ni el aviso a todos
     // prueba: si en CONFIG "Mandar prueba de adelantos a" hay un nombre, le manda los dos avisos solo a esa persona y borra el nombre
     const fp = conf.findIndex(x => String(x[0]).trim() === "Mandar prueba de adelantos a");
     if (fp >= 0 && String(conf[fp][1]).trim()) {
