@@ -6,7 +6,8 @@
  *   - si lleva muchas horas adentro sin marcar la salida (CONFIG "Avisar salida después de (horas)", 9 si está vacío),
  *   - si tiene una pausa abierta hace rato (CONFIG "Avisar pausa después de (minutos)", 30 si está vacío),
  *   - si quedó una salida olvidada de un día anterior.
- * Y a todos, cuando en CONFIG se pone "Mostrar adelantos" o "Mostrar retiros" en SÍ (estaba en NO),
+ * Y a todos cuando la semana nueva de adelantos ya está cargada en todas las pestañas (con "Mostrar adelantos" en SÍ),
+ * cuando en CONFIG se pone "Mostrar adelantos" o "Mostrar retiros" en SÍ (estaba en NO),
  * o cuando se escribe un mensaje en CONFIG "Mandar aviso a todos (escribí el mensaje)".
  * Y a cada persona cuando Matías sube su comprobante de transferencia (hoja COMPROBANTES de Horarios).
  * Cada aviso sale una sola vez por turno (o por pausa).
@@ -20,6 +21,7 @@
 
 const ONESIGNAL_APP = "f1b2419d-b18e-4012-b545-1a452a29bbb3";
 const HORARIOS_ID = "1xzxVI1RdvovdZLKhxGl-mNRSmlAm67fOvDPQGQgweu4";
+const ADELANTOS_AV = "1p9VNq6C5nrnmRZyosf9MEbMDYUmOQnypyrLVVa31oB8";   // planilla de adelantos (una pestaña por socio)
 const ZONA_AV = "America/Argentina/Buenos_Aires";
 const HORA_CORTE_AV = 6;            // igual que en la app: una entrada de un día anterior abierta después de las 6 es un olvido
 const LINK_APP = "https://lacaleta.ycr.com.ar/app";
@@ -62,6 +64,21 @@ function avisosCelular() {
       pub.avisos.forEach(a => { try { mandarPush(todos, a.titulo, a.texto); } catch (e) { console.log("No salió el aviso de " + a.titulo + ": " + e.message); } });
     }
     Object.keys(pub.estado).forEach(k => props.setProperty(k, pub.estado[k]));
+    // adelantos, automático: cuando la semana nueva ("SEMANA DEL …") ya está en todas las pestañas de la planilla de
+    // adelantos y "Mostrar adelantos" está en SÍ, aviso a todos una sola vez por semana (no hace falta tocar CONFIG).
+    const verAdel = conf.find(x => String(x[0]).trim().indexOf("Mostrar adelantos") === 0);
+    if (verAdel && /^s/i.test(String(verAdel[1]).trim())) {
+      const sem = semanaLista(ultimasSemanas(), new Date());
+      if (sem && props.getProperty("adel:semana") !== sem) {
+        const yaAvisado = pub.avisos.some(x => /adelantos/.test(x.titulo));   // si recién pasó de NO a SÍ, ya salió el aviso
+        if (props.getProperty("adel:semana") && !yaAvisado) {
+          const todos = libro.getSheetByName("PERSONAL").getDataRange().getDisplayValues().slice(1)
+            .filter(r => String(r[0]).trim() && String(r[3]).trim().toUpperCase() !== "NO").map(r => String(r[0]).trim());
+          mandarPush(todos, "Ya están tus adelantos 💵", "Ya están tus adelantos de la semana. Entrá a la app, tocá tu nombre y Mis adelantos.");
+        }
+        props.setProperty("adel:semana", sem);   // la primera vez solo se anota la semana actual, sin avisar
+      }
+    }
     // prueba: si en CONFIG "Mandar prueba de adelantos a" hay un nombre, le manda los dos avisos solo a esa persona y borra el nombre
     const fp = conf.findIndex(x => String(x[0]).trim() === "Mandar prueba de adelantos a");
     if (fp >= 0 && String(conf[fp][1]).trim()) {
@@ -243,6 +260,30 @@ function cambiosPublicacion(conf, ya) {
     if (ya[q.clave] !== ahora) out.estado[q.clave] = ahora;
   });
   return out;
+}
+
+/** La última "SEMANA DEL …" de cada pestaña de la planilla de adelantos (últimas 150 filas, columna A). */
+function ultimasSemanas() {
+  return SpreadsheetApp.openById(ADELANTOS_AV).getSheets().map(h => {
+    const ult = h.getLastRow(); if (ult < 1) return "";
+    const desde = Math.max(1, ult - 149), v = h.getRange(desde, 1, ult - desde + 1, 1).getDisplayValues();
+    for (let i = v.length - 1; i >= 0; i--) { const t = String(v[i][0]).trim().replace(/\s+/g, " ").toUpperCase(); if (/^SEMANA DEL/.test(t)) return t; }
+    return "";
+  });
+}
+/**
+ * Devuelve la semana nueva si ya está cargada en todas las pestañas que venían al día, o "" si todavía no.
+ * Las pestañas viejas (de alguien que ya no está) no frenan: solo cuentan las que tenían la semana anterior.
+ */
+function semanaLista(etiquetas, hoy) {
+  const fecha = t => { const m = /SEMANA DEL (\d{1,2})\/(\d{1,2})/.exec(t); if (!m) return null;
+    let d = new Date(hoy.getFullYear(), Number(m[2]) - 1, Number(m[1])); if (d - hoy > 30 * 86400000) d = new Date(hoy.getFullYear() - 1, Number(m[2]) - 1, Number(m[1])); return d; };
+  const distintas = etiquetas.filter(t => fecha(t)).filter((t, i, l) => l.indexOf(t) === i).sort((a, b) => fecha(b) - fecha(a));
+  if (!distintas.length) return "";
+  const nueva = distintas[0], anterior = distintas[1] || "";
+  // si todavía hay pestañas con la semana inmediatamente anterior (hasta 10 días antes), se está cargando
+  if (anterior && fecha(nueva) - fecha(anterior) <= 10 * 86400000) return "";
+  return nueva;
 }
 
 /** Cuántos celulares con avisos prendidos tiene una persona, según la respuesta de OneSignal. */

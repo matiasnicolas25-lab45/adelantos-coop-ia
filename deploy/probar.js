@@ -87,7 +87,7 @@ if (H) {
 console.log("Avisos al celular");
 let AV;
 prueba("el programa no tiene errores de escritura", () => {
-  AV = new Function("Utilities", fs.readFileSync(path.join(raiz, "apps/avisos/Codigo.gs"), "utf8") + ";return {queAvisar, idAvisos, leerConfigAv, celusActivos, cambiosPublicacion};")(Utilities);
+  AV = new Function("Utilities", fs.readFileSync(path.join(raiz, "apps/avisos/Codigo.gs"), "utf8") + ";return {queAvisar, idAvisos, leerConfigAv, celusActivos, cambiosPublicacion, semanaLista};")(Utilities);
 });
 if (AV) {
   const cfg = { salidaHoras: 9, pausaMin: 30 }, t = h => new Date(h + ":00-03:00");
@@ -108,6 +108,14 @@ if (AV) {
     x = AV.cambiosPublicacion(conf("SÍ", "NO"), { "pub:adelantos": "NO", "pub:retiros": "SI" }); igual(x.avisos.length, 1); si(/adelantos/.test(x.avisos[0].titulo));
     x = AV.cambiosPublicacion(conf("SÍ", "si"), { "pub:adelantos": "SI", "pub:retiros": "NO" }); igual(x.avisos.length, 1); si(/retiro/.test(x.avisos[0].titulo));
     x = AV.cambiosPublicacion(conf("SÍ", "si"), { "pub:adelantos": "SI", "pub:retiros": "SI" }); igual(x.avisos.length, 0); igual(Object.keys(x.estado).length, 0);
+  });
+  prueba("adelantos: avisa recién cuando la semana nueva está en todas las pestañas", () => {
+    const hoy = new Date(2026, 11, 10), V = "SEMANA DEL 26/11 AL 03/12", N = "SEMANA DEL 03/12 AL 10/12", VIEJA = "SEMANA DEL 01/10 AL 08/10";
+    igual(AV.semanaLista([V, V, V], hoy), V);
+    igual(AV.semanaLista([N, V, N], hoy), "", "a medio cargar");
+    igual(AV.semanaLista([N, N, N, VIEJA, ""], hoy), N, "una pestaña vieja no frena");
+    igual(AV.semanaLista(["", ""], hoy), "");
+    igual(AV.semanaLista(["SEMANA DEL 31/12 AL 07/01", "SEMANA DEL 31/12 AL 07/01"], new Date(2027, 0, 3)), "SEMANA DEL 31/12 AL 07/01", "cambio de año");
   });
   prueba("8 h adentro: no avisa", () => igual(AV.queAvisar([fila()], t("2026-12-02T17:00"), cfg, {}).length, 0));
   prueba("9 h adentro: avisa una vez que marque la salida", () => {
