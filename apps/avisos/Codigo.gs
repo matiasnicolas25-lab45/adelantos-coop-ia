@@ -40,8 +40,13 @@ function activarAvisosCelular() {
   return "Avisos activados: cada 10 minutos.";
 }
 
-/** Lo corre el reloj cada 10 minutos. */
+/** Lo corre el reloj cada 10 minutos. Deja en CONFIG C10 cuándo corrió y si hubo un error, para poder revisarlo sin abrir Apps Script. */
 function avisosCelular() {
+  const marca = t => { try { SpreadsheetApp.openById(HORARIOS_ID).getSheetByName("CONFIG").getRange("C10").setValue("Reloj de avisos: " + Utilities.formatDate(new Date(), ZONA_AV, "dd/MM HH:mm") + " · " + t); } catch (e) {} };
+  try { avisosCelularAdentro(); marca("ok"); }
+  catch (e) { marca("ERROR: " + e.message); throw e; }
+}
+function avisosCelularAdentro() {
   const libro = SpreadsheetApp.openById(HORARIOS_ID);
   const cfg = leerConfigAv(libro.getSheetByName("CONFIG").getRange("A1:B30").getDisplayValues());
   const hoja = libro.getSheetByName("MARCAS"), ultima = hoja.getLastRow();
