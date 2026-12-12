@@ -282,14 +282,22 @@ function guardarCelular(nombre, pin, cel) {
 
 /** Horas de la persona en la semana actual (sábado a viernes). */
 function misHoras(nombre, pin) {
-  const p = validar(nombre, pin);
+  const p = validar(nombre, pin), marcas = leerMarcas();
   const inicio = sabado(new Date());
+  const esta = horasSemana(p, inicio, marcas);
+  // la semana que ya cerró (el viernes a la noche) queda a la vista con su total
+  const iniAnt = new Date(inicio.getTime() - 7 * 86400000), ant = horasSemana(p, iniAnt, marcas);
+  return { nombre: p.nombre, dias: esta.dias, total: esta.total,
+    anterior: { desde: fecha(iniAnt), hasta: fecha(new Date(inicio.getTime() - 86400000)), total: ant.total } };
+}
+/** Horas de una persona en la semana de sábado a viernes que empieza en `inicio`. */
+function horasSemana(p, inicio, marcas) {
   const dias = [];
   for (let i = 0; i < 7; i++) {
     const d = new Date(inicio.getTime() + i * 86400000);
     dias.push({ fecha: fecha(d), turnos: [], horas: 0 });
   }
-  for (const m of leerMarcas()) {
+  for (const m of marcas) {
     if (m.nombre !== p.nombre) continue;
     const dia = dias.find(d => d.fecha === m.fecha);
     if (!dia) continue;
@@ -297,7 +305,7 @@ function misHoras(nombre, pin) {
     dia.turnos.push(m.entrada + " a " + (m.salida || "…") + (pm ? " (pausa " + pm + " min)" : ""));
     dia.horas += Math.max(0, duracion(m.entrada, m.salida) - pm / 60);
   }
-  return { nombre: p.nombre, dias, total: dias.reduce((a, d) => a + d.horas, 0) };
+  return { dias, total: dias.reduce((a, d) => a + d.horas, 0) };
 }
 
 function nuevoPin(p) { return p.nuevo ? " Tu PIN quedó guardado: " + p.pin + ". Anotalo, lo vas a usar siempre." : ""; }
@@ -1414,7 +1422,8 @@ function abrir(n) {
       });
       var odo = rodar(r.total, 1, "h");
       zona.textContent = ""; zona.append(el("div", { className: "panel" }, el("h4", { textContent: "Mis horas · semana de sábado a viernes" }),
-        el("div", { className: "horas-hero" }, el("small", { textContent: "Total de la semana" }), odo, el("span", { className: "sub", textContent: horasTxt(r.total).replace(":", " h ") + " min" })), t));
+        el("div", { className: "horas-hero" }, el("small", { textContent: "Total de la semana" }), odo, el("span", { className: "sub", textContent: horasTxt(r.total).replace(":", " h ") + " min" })), t,
+        r.anterior ? el("div", { className: "total" }, el("span", { textContent: "Semana pasada (" + r.anterior.desde.slice(8) + "/" + r.anterior.desde.slice(5, 7) + " al " + r.anterior.hasta.slice(8) + "/" + r.anterior.hasta.slice(5, 7) + ")" }), el("b", { textContent: horasTxt(r.anterior.total) + " h" })) : ""));
       odo.arrancar();
     }).withFailureHandler(function (err) { verHoras.disabled = false; mostrar(errTxt(err), true); }).misHoras(n, pin);
   };
