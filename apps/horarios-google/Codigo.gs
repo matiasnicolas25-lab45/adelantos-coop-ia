@@ -643,11 +643,19 @@ function activarAvisos() {
 
 /** Cada 10 minutos: deja calientes la app y sus memorias, así abre más rápido. */
 function mantenerDespierta() {
-  try { CacheService.getScriptCache().remove("estado"); estado(); precios(); } catch (e) {}
-  try { revisarComprobantes(); } catch (e) { console.log("Comprobantes: " + e.message); }
-  try { prepararAdelantos(); } catch (e) { console.log("Adelantos: " + e.message); }
-  try { const faltan = revisarPermisos(); if (faltan.length) avisarPermisos(faltan); } catch (e) { console.log("Permisos: " + e.message); }
+  const errores = [];
+  try { CacheService.getScriptCache().remove("estado"); estado(); precios(); } catch (e) { errores.push("estado: " + e.message); }
+  try { revisarComprobantes(); } catch (e) { errores.push("comprobantes: " + e.message); }
+  try { prepararAdelantos(); } catch (e) { errores.push("adelantos: " + e.message); }
+  try { const faltan = revisarPermisos(); if (faltan.length) avisarPermisos(faltan); } catch (e) { errores.push("permisos: " + e.message); }
+  // en CONFIG queda cuándo corrió este reloj y si algo falló, para revisarlo sin abrir Apps Script
+  try {
+    const cfg = libro().getSheetByName("CONFIG"), v = cfg.getRange("A1:A40").getDisplayValues().map(r => r[0]);
+    let f = v.indexOf(DATO_RELOJ) + 1; if (!f) { f = cfg.getLastRow() + 1; cfg.getRange(f, 1).setValue(DATO_RELOJ); }
+    cfg.getRange(f, 2).setValue(Utilities.formatDate(new Date(), ZONA, "dd/MM HH:mm") + " · " + (errores.length ? "ERROR: " + errores.join(" | ").slice(0, 300) : "ok"));
+  } catch (e) {}
 }
+const DATO_RELOJ = "Reloj de la app (no tocar)";
 
 /** Una entrada sin salida es un olvido si es de un día anterior y ya pasó la hora de corte, o si lleva más de 20 horas. */
 function esOlvido(f, entrada) {
