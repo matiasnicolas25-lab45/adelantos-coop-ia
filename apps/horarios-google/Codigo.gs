@@ -129,6 +129,7 @@ function autorizar() {
 
 /** Nombres y quién está adentro ahora (sin PIN ni valores). Se guarda 60 s; marcar lo borra. */
 function estado() {
+  try { asegurarRelojes(); } catch (e) { console.log("Relojes: " + e.message); }
   const cache = CacheService.getScriptCache(), guardado = cache.get("estado");
   if (guardado) return JSON.parse(guardado);
   const out = calcularEstado();
@@ -480,7 +481,10 @@ function revisarComprobantes() {
 }
 /** Los últimos 6 comprobantes de la persona (lo más nuevo primero). */
 function misComprobantes(nombre, pin) {
-  const p = validar(nombre, pin), h = libro().getSheetByName("COMPROBANTES");
+  const p = validar(nombre, pin), cache = CacheService.getScriptCache();
+  // si el reloj no anotó los nuevos todavía, se revisa la carpeta acá (como mucho cada 5 minutos)
+  if (!cache.get("comp_revisado")) { try { revisarComprobantes(); cache.put("comp_revisado", "1", 300); } catch (e) { console.log("Comprobantes: " + e.message); } }
+  const h = libro().getSheetByName("COMPROBANTES");
   if (!h || h.getLastRow() < 2) return [];
   return h.getRange(2, 1, h.getLastRow() - 1, 4).getValues().filter(r => String(r[1]).trim() === p.nombre)
     .sort((a, b) => new Date(b[0]) - new Date(a[0])).slice(0, 6)
@@ -639,6 +643,22 @@ function activarAvisos() {
   ScriptApp.newTrigger("avisoDiario").timeBased().everyDays(1).atHour(horaMail).inTimezone(ZONA).create();
   ScriptApp.newTrigger("mantenerDespierta").timeBased().everyMinutes(10).create();
   avisoDiario(true);
+}
+
+/**
+ * Si el reloj de 10 minutos o el mail diario se borraron (pasa cuando Google pide autorizar de nuevo), los vuelve a crear.
+ * Lo llama la app cuando alguien la abre (como mucho una vez por hora), así no hace falta que nadie entre a Apps Script.
+ */
+function asegurarRelojes() {
+  const cache = CacheService.getScriptCache();
+  if (cache.get("relojes_ok")) return;
+  cache.put("relojes_ok", "1", 3600);   // antes de crear nada, para no entrar dos veces
+  const hay = ScriptApp.getProjectTriggers().map(t => t.getHandlerFunction());
+  if (hay.indexOf("mantenerDespierta") < 0) ScriptApp.newTrigger("mantenerDespierta").timeBased().everyMinutes(10).create();
+  if (hay.indexOf("avisoDiario") < 0) {
+    const horaMail = Math.min(23, Math.max(0, Math.round(Number(libro().getSheetByName("CONFIG").getRange("B6").getValue()) || 7)));
+    ScriptApp.newTrigger("avisoDiario").timeBased().everyDays(1).atHour(horaMail).inTimezone(ZONA).create();
+  }
 }
 
 /** Cada 10 minutos: deja calientes la app y sus memorias, así abre más rápido. */
