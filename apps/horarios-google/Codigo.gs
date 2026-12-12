@@ -479,7 +479,7 @@ function revisarComprobantes() {
   nuevos.sort((a, b) => a[0] - b[0]);
   if (nuevos.length) h.getRange(h.getLastRow() + 1, 1, nuevos.length, ENC_COMP.length).setValues(nuevos);
 }
-/** Los últimos 6 comprobantes de la persona (lo más nuevo primero). */
+/** El último comprobante de la persona (cuando se sube el de la semana nueva, el anterior deja de verse). */
 function misComprobantes(nombre, pin) {
   const p = validar(nombre, pin), cache = CacheService.getScriptCache();
   // si el reloj no anotó los nuevos todavía, se revisa la carpeta acá (como mucho cada 5 minutos)
@@ -487,7 +487,7 @@ function misComprobantes(nombre, pin) {
   const h = libro().getSheetByName("COMPROBANTES");
   if (!h || h.getLastRow() < 2) return [];
   return h.getRange(2, 1, h.getLastRow() - 1, 4).getValues().filter(r => String(r[1]).trim() === p.nombre)
-    .sort((a, b) => new Date(b[0]) - new Date(a[0])).slice(0, 6)
+    .sort((a, b) => new Date(b[0]) - new Date(a[0])).slice(0, 1)   // solo el último: el de la semana anterior deja de verse
     .map(r => ({ id: String(r[3]), archivo: String(r[2]), fecha: Utilities.formatDate(new Date(r[0]), ZONA, "dd/MM") }));
 }
 /** Un comprobante (solo si es de esa persona), en base64 para mostrarlo en la app. */
