@@ -281,7 +281,7 @@ function importar(token, base64, nombreArchivo) {
     }
     if (!datos.hasta || !datos.clientes.length) throw new Error("Ese Excel no es el de cuentas corrientes. En Resto Soft exportá Clientes → Cuentas corrientes → Detalle de consumos.");
     const periodo = datos.hasta;
-    // Cuentas que no se cargan (ej. los de la colonia, que no son socios: su nombre empieza con "27"). Se cambia en CONFIG.
+    // Cuentas que no se cargan: colonia (no socios, "27 …") y eventos ("EVENTO" en cualquier lugar del nombre). Se cambia en CONFIG.
     const fuera = listaNoCargar();
     datos.clientes = datos.clientes.filter(c => !cuentaExcluida(c.nombre, fuera));
 
@@ -336,17 +336,18 @@ function listaSinRecargo() {
   if (!f) { try { hoja("CONFIG").appendRow([DATO_SIN_RECARGO, SIN_RECARGO_INICIAL]); } catch (e) {} }
   return String(f ? f[1] : SIN_RECARGO_INICIAL).split(",").map(normalNombre).filter(String);
 }
-const DATO_NO_CARGAR = "Cuentas que no se cargan (nombre empieza con, separado por coma)";
+const DATO_NO_CARGAR = "Cuentas que no se cargan (nombre empieza con, separado por coma)";   // (en realidad: el nombre tiene esa palabra en cualquier lugar)
 const NO_CARGAR_INICIAL = "27";   // colonia de verano (no socios): sus cuentas se llaman "27 APELLIDO …"
 function listaNoCargar() {
   const f = filas("CONFIG").filter(r => String(r[0]) === DATO_NO_CARGAR)[0];
   if (!f) { try { hoja("CONFIG").appendRow([DATO_NO_CARGAR, NO_CARGAR_INICIAL]); } catch (e) {} }
   return String(f ? f[1] : NO_CARGAR_INICIAL).split(",").map(x => normalNombre(x)).filter(String);
 }
-/** true si el nombre empieza con alguno de los prefijos como palabra aparte ("27 PEREZ" sí; "275 X" o "DIETRICH 27" no). */
-function cuentaExcluida(nombre, prefijos) {
-  const n = normalNombre(nombre);
-  return prefijos.some(p => n === p || n.indexOf(p + " ") === 0);
+/** true si el nombre tiene alguna de esas palabras como palabra entera, en cualquier lugar
+ *  ("27 PEREZ" y "GOLY EVENTO" sí; "275 X" o "EVENTOS2" no). */
+function cuentaExcluida(nombre, palabras) {
+  const n = " " + normalNombre(nombre).replace(/[^A-Z0-9]+/g, " ") + " ";
+  return palabras.some(p => { const q = normalNombre(p).replace(/[^A-Z0-9]+/g, " ").trim(); return q && n.indexOf(" " + q + " ") >= 0; });
 }
 function esSinRecargo(nombre, lista) { const n = normalNombre(nombre); return (lista || listaSinRecargo()).some(p => n.indexOf(p) >= 0); }
 function fechaDato(nombre) {
