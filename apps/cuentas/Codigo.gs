@@ -4091,7 +4091,7 @@ function mensaje(c, estilo, fuente) {
     if (p.recargo >= 1) T.push(fila("Recargo saldo impago", p.recargo), lin);
     L.push(TRES + T.join(NL) + TRES, "", "*" + letra("TOTAL A PAGAR  " + pesos(c.actual), fuente) + "*", "");
     if (u) L.push("Último pago recibido: " + dia(u.fecha) + " · " + pesos(u.importe));
-    L.push("Podés pagar en el salón o por transferencia al alias *" + D.alias + "*.", "", "¡Gracias!");
+    L.push("Podés pagar en el salón o por transferencia al alias *" + D.alias + "*", "", "¡Gracias!");
   } else if (estilo === 2) {
     L.push("*LA CALETA* · Yacht Club Rosario", "_Resumen de cuenta corriente_", "");
     L.push(hola.replace(" 👋", "") + ", tu saldo pendiente al " + hoy + " es de:", "> *" + pesos(c.actual) + "*", "");
@@ -4319,11 +4319,11 @@ function resumenMesa(m) {
 }
 function textoCuenta(c) {
   return "Hola" + (c.saludo ? " " + c.saludo : "") + " 👋 Te mandamos el resumen de tu cuenta corriente de *La Caleta*." + NL + NL +
-    "Total a pagar: *" + pesos(c.actual) + "*" + NL + "Podés pagar en el salón o por transferencia al alias *" + D.alias + "*." + NL + NL + "¡Gracias!";
+    "Total a pagar: *" + pesos(c.actual) + "*" + NL + "Podés pagar en el salón o por transferencia al alias *" + D.alias + "*" + NL + NL + "¡Gracias!";
 }
 function textoMesa(m) {
   return "Hola" + (m.saludo ? " " + m.saludo : "") + " 👋 Te mandamos el detalle de tu consumo del " + dia(m.fecha) + " en *La Caleta*, que quedó pendiente de pago." + NL + NL +
-    "Total a pagar: *" + pesos(m.total) + "*" + NL + "Podés pagar en el salón o por transferencia al alias *" + D.alias + "*." + NL + NL + "¡Gracias!";
+    "Total a pagar: *" + pesos(m.total) + "*" + NL + "Podés pagar en el salón o por transferencia al alias *" + D.alias + "*" + NL + NL + "¡Gracias!";
 }
 function vistaPdf(nombre, texto) {
   return '<div class="chat"><div class="bubble"><span style="display:flex;gap:10px;align-items:center;background:var(--line);border-radius:8px;padding:10px;margin-bottom:6px;white-space:normal">' +
@@ -4508,7 +4508,7 @@ function mensajeMesa(m) {
   ticketMesa(m).forEach(function (r) { var x = partes(r); T.push(fila(x.t, x.imp ? numPesos(x.imp) : null)); });
   T.push(lin);
   L.push(TRES + T.join(NL) + TRES, "", "*" + letra("TOTAL A PAGAR  " + pesos(m.total), FUENTE) + "*", "");
-  L.push("Podés pagar en el salón o por transferencia al alias *" + D.alias + "*.", "", "¡Gracias!");
+  L.push("Podés pagar en el salón o por transferencia al alias *" + D.alias + "*", "", "¡Gracias!");
   return L.join(NL);
 }
 function cargarMesaArchivo() {
