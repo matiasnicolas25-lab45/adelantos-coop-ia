@@ -168,7 +168,7 @@ function armarCuentas(planilla, arca) {
     facturaPdf = function () { return "https://drive.google.com/file/d/prueba/view"; };
     wsfe = function (metodo, cuerpo) { ENVIADOS.push([metodo, cuerpo]); return ARCA(metodo, cuerpo); };
     CacheService = { getScriptCache: () => ({ put() {}, get() { return null; } }) };
-    return { facturar, notaCredito, recuperarFaltantes, revisarConArca, fechaArca, entrar, esSinRecargo, guardarRecargo, datos, PLANILLA };`)(Utilities, LockService, planilla, arca, enviados);
+    return { facturar, notaCredito, recuperarFaltantes, revisarConArca, fechaArca, entrar, esSinRecargo, cuentaExcluida, guardarRecargo, datos, PLANILLA };`)(Utilities, LockService, planilla, arca, enviados);
   C.enviados = enviados;
   return C;
 }
@@ -274,6 +274,8 @@ prueba("sin recargo 2,5 %: Domine, Domine Evento, las Comisión y Cristiá Pedro
   const C = armarCuentas({ CONFIG: [["enc"]] }, arcaFalsa({}));
   ["DOMINE", "DOMINE EVENTO", "COMISION DIRECTIVA", "COMISION YACHTING", "Comisión nueva", "CRISTIA PEDRO", "Cristiá  Pedro"].forEach(n => si(C.esSinRecargo(n), n + " debería ir sin recargo"));
   ["CRISTIA PADRE", "CRISTIA  MARIA JOSE", "SANTI S. ORDOÑEZ", "PETERSEN", "GALLI AKU"].forEach(n => si(!C.esSinRecargo(n), n + " debería llevar recargo"));
+  ["27 PEREZ JUAN", "27  GOMEZ", "27"].forEach(n => si(C.cuentaExcluida(n, ["27"]), n + " es de la colonia: no se carga"));
+  ["275 X", "DIETRICH HUGUITO 27", "25 TORRES SIMON", "PELLEJERO GONZALO"].forEach(n => si(!C.cuentaExcluida(n, ["27"]), n + " sí se carga"));
 });
 prueba("sin recargo 2,5 %: la pantalla no lo calcula y no deja sumarlo", () => {
   const P = { CONFIG: [["enc"], ["La app calcula los recargos desde (un miércoles)", "2026-11-04"]],

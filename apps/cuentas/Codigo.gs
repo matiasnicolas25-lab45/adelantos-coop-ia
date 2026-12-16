@@ -462,6 +462,9 @@ function importar(token, base64, nombreArchivo) {
     }
     if (!datos.hasta || !datos.clientes.length) throw new Error("Ese Excel no es el de cuentas corrientes. En Resto Soft exportá Clientes → Cuentas corrientes → Detalle de consumos.");
     const periodo = datos.hasta;
+    // Cuentas que no se cargan (ej. los de la colonia, que no son socios: su nombre empieza con "27"). Se cambia en CONFIG.
+    const fuera = listaNoCargar();
+    datos.clientes = datos.clientes.filter(c => !cuentaExcluida(c.nombre, fuera));
 
     // Todo de una vez (borrar renglón por renglón tardaba tanto que Google cortaba la carga).
     const fs = [], fm = [];
@@ -513,6 +516,18 @@ function listaSinRecargo() {
   const f = filas("CONFIG").filter(r => String(r[0]) === DATO_SIN_RECARGO)[0];
   if (!f) { try { hoja("CONFIG").appendRow([DATO_SIN_RECARGO, SIN_RECARGO_INICIAL]); } catch (e) {} }
   return String(f ? f[1] : SIN_RECARGO_INICIAL).split(",").map(normalNombre).filter(String);
+}
+const DATO_NO_CARGAR = "Cuentas que no se cargan (nombre empieza con, separado por coma)";
+const NO_CARGAR_INICIAL = "27";   // colonia de verano (no socios): sus cuentas se llaman "27 APELLIDO …"
+function listaNoCargar() {
+  const f = filas("CONFIG").filter(r => String(r[0]) === DATO_NO_CARGAR)[0];
+  if (!f) { try { hoja("CONFIG").appendRow([DATO_NO_CARGAR, NO_CARGAR_INICIAL]); } catch (e) {} }
+  return String(f ? f[1] : NO_CARGAR_INICIAL).split(",").map(x => normalNombre(x)).filter(String);
+}
+/** true si el nombre empieza con alguno de los prefijos como palabra aparte ("27 PEREZ" sí; "275 X" o "DIETRICH 27" no). */
+function cuentaExcluida(nombre, prefijos) {
+  const n = normalNombre(nombre);
+  return prefijos.some(p => n === p || n.indexOf(p + " ") === 0);
 }
 function esSinRecargo(nombre, lista) { const n = normalNombre(nombre); return (lista || listaSinRecargo()).some(p => n.indexOf(p) >= 0); }
 function fechaDato(nombre) {
