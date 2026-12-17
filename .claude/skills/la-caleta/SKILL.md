@@ -46,7 +46,7 @@ La referencia completa y vigente es `references/adelantos.md` (viene del chat de
 - **Tope de efectivo: $150.000 por socio por ciclo.** Si se pasa, se carga igual y se marca en el mensaje.
 - Cumples: se cargan a todos menos el cumpleañero y Jesús.
 - Correcciones de semanas cerradas: se corrige el monto de la fila original en su semana, sin filas `Ajuste` y sin avisar en mensajes (Mat, 26/11/2026).
-- Lo que no entró en la carga anterior (llegó después del corte del jueves y antes de la devolución del sábado) va en la semana nueva, después de la devolución, con su fecha real (Mat, 10/12/2026). La semana nueva se abre con la devolución del sábado.
+- **Corte de la semana: la hora en que Mat carga los adelantos el jueves, a eso de las 17 hs.** Lo que mandan después del corte va en la semana nueva, después de la devolución del sábado, con su fecha real. Excepción: el efectivo queda en la semana que se cierra (Mat, 17/12/2026; reemplaza las reglas del 26/11, 03/12, 04/12 y 10/12). La semana nueva se abre con la devolución del sábado.
 - Dudas: cargar el monto más probable (supuestos de la referencia, ficha por gramo, factura) y avisar en un solo mail corto. Precio raro: mirar la factura antes de preguntar.
 - Montos absurdos o líneas repetidas: preguntar antes de cargar.
 
