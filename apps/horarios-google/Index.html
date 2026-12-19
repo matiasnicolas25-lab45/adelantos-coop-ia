@@ -48,6 +48,7 @@
   .person.pausa .av { background: var(--warn); border-color: var(--warn); }
   .person.pausa small { color: var(--warn); }
   .b-pausa { background: var(--warn); color: var(--card); }
+  .b-olvido { background: var(--in-bg) !important; color: var(--in) !important; border: 2px solid var(--in) !important; }
   .person.olvido small { color: var(--warn); font-weight: 600; }
   :focus-visible { outline: 3px solid var(--warn); outline-offset: 2px; }
   .empty, .hint { margin: 0; color: var(--muted); font-size: 15px; }
@@ -520,7 +521,7 @@ function abrir(n) {
       }).withFailureHandler(function (err) { msg.hidden = true; fallo(errTxt(err)); bpausa.disabled = false; }).marcar(n, pin, a && a.pausa ? "vuelvo" : "pausa", null, null, "");
     };
     // Se olvidó de marcar la entrada: pone la hora a mano. Queda para revisar (se cruza con la puerta del club) y le llega un mail a Matías.
-    var bolvEnt = el("button", { type: "button", className: "close", textContent: "Me olvidé de marcar la entrada", hidden: !!a });
+    var bolvEnt = el("button", { type: "button", className: "solo b-olvido", textContent: "Me olvidé de marcar la entrada", hidden: !!a });
     var horaEnt = campoHora("horaEnt");
     var guardarEnt = el("button", { type: "button", className: "solo b-in", textContent: "Guardar entrada a esa hora" });
     var cajaEnt = el("div", { style: "display:grid;gap:10px", hidden: true },
