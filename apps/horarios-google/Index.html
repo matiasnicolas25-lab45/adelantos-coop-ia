@@ -519,7 +519,28 @@ function abrir(n) {
         exito(tituloMarca(partes[0], n), partes.slice(1).join(". "));
       }).withFailureHandler(function (err) { msg.hidden = true; fallo(errTxt(err)); bpausa.disabled = false; }).marcar(n, pin, a && a.pausa ? "vuelvo" : "pausa", null, null, "");
     };
-    acciones = el("div", { style: "display:grid;gap:14px" }, el("div", { className: "big" }, bin, bout), bpausa, cajaAfuera);
+    // Se olvidó de marcar la entrada: pone la hora a mano. Queda para revisar (se cruza con la puerta del club) y le llega un mail a Matías.
+    var bolvEnt = el("button", { type: "button", className: "close", textContent: "Me olvidé de marcar la entrada", hidden: !!a });
+    var horaEnt = campoHora("horaEnt");
+    var guardarEnt = el("button", { type: "button", className: "solo b-in", textContent: "Guardar entrada a esa hora" });
+    var cajaEnt = el("div", { style: "display:grid;gap:10px", hidden: true },
+      el("label", { className: "hint", htmlFor: "horaEnt", textContent: "¿A qué hora entraste? (4 números, ej. 17:00). Queda para revisar con la puerta del club." }), horaEnt, guardarEnt);
+    bolvEnt.onclick = function () { cajaEnt.hidden = !cajaEnt.hidden; if (!cajaEnt.hidden) horaEnt.focus(); };
+    guardarEnt.onclick = function () {
+      if (!pinOk()) return;
+      if (!horaOk(horaEnt.value)) { mostrar("Poné la hora en que entraste con 4 números, por ejemplo 17:00.", true); return; }
+      var numero = cel.value.replace(/[^0-9]/g, "");
+      if (pideCel && numero.length !== 10) { mostrar("Primero poné tu celular y tocá Guardar celular.", true); return; }
+      guardarEnt.disabled = true; mostrar("Guardando…", false);
+      ubicacion(function (pos) {
+        google.script.run.withSuccessHandler(function (r) {
+          if (!r.ok) { msg.hidden = true; fallo(r.texto); guardarEnt.disabled = false; return; }
+          exito("Entrada marcada " + horaEnt.value, "Como la cargaste a mano, Matías la va a revisar.", n);
+        }).withFailureHandler(function (err) { msg.hidden = true; fallo(errTxt(err)); guardarEnt.disabled = false; }).marcar(n, pin, "entradaManual", pos, horaEnt.value, pideCel ? numero : "");
+      });
+    };
+    horaEnt.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); horaEnt.blur(); guardarEnt.click(); } });
+    acciones = el("div", { style: "display:grid;gap:14px" }, el("div", { className: "big" }, bin, bout), bpausa, cajaAfuera, bolvEnt, cajaEnt);
     var cajaCel = el("div", { style: "display:grid;gap:10px" },
       el("label", { className: "hint", htmlFor: "cel", textContent: "Primero poné tu PIN y tu celular (una sola vez), para avisarte por WhatsApp si te olvidás de marcar:" }), cel, guardarCel);
     if (pideCel) acciones = el("div", { style: "display:grid;gap:14px" }, cajaCel, acciones);

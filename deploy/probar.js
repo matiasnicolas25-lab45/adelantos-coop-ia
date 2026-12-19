@@ -34,7 +34,15 @@ let H;
 prueba("el programa no tiene errores de escritura", () => { new Function(fs.readFileSync(path.join(raiz, "apps/horarios-google/Codigo.gs"), "utf8")); });
 prueba("se puede cargar", () => {
   const src = fs.readFileSync(path.join(raiz, "apps/horarios-google/Codigo.gs"), "utf8");
-  H = new Function("Utilities", "LockService", src + "\nreturn { horaMal, minutosAntes, MIN_AFUERA_BLOQUEO, MIN_AFUERA_AVISO, duracion: typeof duracion === 'function' ? duracion : null, pausaAbierta, minutosPausa, cerrarPausaAlSalir, FORMULA_HORAS, socioDelArchivo };")(Utilities, LockService);
+  H = new Function("Utilities", "LockService", src + "\nreturn { horaMal, minutosAntes, MIN_AFUERA_BLOQUEO, MIN_AFUERA_AVISO, duracion: typeof duracion === 'function' ? duracion : null, pausaAbierta, minutosPausa, cerrarPausaAlSalir, FORMULA_HORAS, socioDelArchivo, entradaManual };")(Utilities, LockService);
+});
+prueba("entrada a mano: de hoy, de ayer si cruzó la medianoche, nunca de hace más de 14 h", () => {
+  const ahora = new Date("2026-12-19T18:00:00-03:00");
+  const a = H.entradaManual("17:00", ahora); igual(a.fecha, "2026-12-19"); igual(a.hora, "17:00");
+  const b = H.entradaManual("23:30", new Date("2026-12-20T01:00:00-03:00")); igual(b.fecha, "2026-12-19", "turno que cruzó la medianoche");
+  si(H.entradaManual("19:00", ahora).fecha === "2026-12-18" ? false : true, "una hora que todavía no pasó no es de hoy");
+  si(H.entradaManual("03:00", ahora).error, "más de 14 h: error");
+  si(H.entradaManual("1700", ahora).error, "formato malo: error");
 });
 prueba("comprobantes: de quién es cada archivo por el nombre", () => {
   const N = ["Alejandra", "Ana Julia", "Julia", "Luis", "Matías", "Mónica", "Luna"];

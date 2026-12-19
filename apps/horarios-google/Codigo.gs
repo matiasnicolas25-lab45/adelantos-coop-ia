@@ -165,6 +165,21 @@ function marcar(nombre, pin, tipo, pos, horaOlvido, cel) {
     const abierta = marcas.filter(m => m.nombre === p.nombre && !m.salida).pop();
     const ahora = new Date();
     const lugar = donde(pos);
+    // Se olvidó de marcar la entrada: la pone a mano, queda en amarillo para revisar (se cruza con la puerta del club) y le llega un mail a Matías.
+    if (tipo === "entradaManual") {
+      if (abierta) return { ok: false, texto: p.nombre + ", ya tenés una entrada a las " + abierta.entrada + ". Marcá la salida primero." };
+      const em = entradaManual(horaOlvido, ahora);
+      if (em.error) return { ok: false, pideHora: true, texto: em.error };
+      const fila = hoja.getLastRow() + 1, cuando = Utilities.formatDate(ahora, ZONA, "dd/MM HH:mm");
+      hoja.getRange(fila, 1, 1, 4).setValues([["'" + em.fecha, p.nombre, "'" + em.hora, ""]]);
+      hoja.getRange(fila, 5).setFormulaR1C1(FORMULA_HORAS);
+      hoja.getRange(fila, 6, 1, 2).setValues([["entrada a mano: cargada por el socio el " + cuando, ahora]]);
+      hoja.getRange(fila, 3).setBackground("#fff2cc"); hoja.getRange(fila, 6).setBackground("#fff2cc");
+      hoja.getRange(fila, 8).setValue(lugar.texto);
+      hoja.getRange(fila, 10).setValue(lugar.coord);
+      try { avisoEntradaManual(p, em, ahora, lugar); } catch (e) { console.log("Mail entrada a mano: " + e.message); }
+      return { ok: true, texto: "¡Listo " + p.nombre + "! Quedó tu entrada a las " + em.hora + ". Como la cargaste a mano, Matías la va a revisar." + nuevoPin(p) };
+    }
     if (tipo === "in") {
       if (abierta) return { ok: false, texto: p.nombre + ", ya marcaste entrada a las " + abierta.entrada + ". Marcá la salida primero." };
       // La entrada solo se marca en el club. Sin ubicación (permiso negado) se deja, pero queda en amarillo para revisar.
@@ -257,6 +272,31 @@ function minutosAntes(abierta, hhmm, ahora) {
 }
 
 /** Mail a Matías en el momento: alguien cargó desde afuera del club una salida de hace menos de 30 minutos. */
+/**
+ * Entrada cargada a mano ("HH:MM"): de hoy, o de ayer si esa hora todavía no pasó hoy (turno que cruzó la medianoche).
+ * No puede ser de hace más de 14 horas. Devuelve {fecha, hora} o {error}.
+ */
+function entradaManual(hhmm, ahora) {
+  hhmm = String(hhmm || "").trim();
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(hhmm)) return { error: "Poné la hora en que entraste, con 4 números (ej. 17:00)." };
+  const hoy = Utilities.formatDate(ahora, ZONA, "yyyy-MM-dd");
+  let t = new Date(hoy + "T" + hhmm + ":00-03:00");
+  if (t > ahora) t = new Date(t.getTime() - 86400000);
+  if (ahora - t > 14 * 3600000) return { error: "Esa hora es de hace más de 14 horas. Si entraste otro día, avisale a Matías." };
+  return { fecha: Utilities.formatDate(t, ZONA, "yyyy-MM-dd"), hora: hhmm };
+}
+
+/** Mail a Matías en el momento: alguien cargó la entrada a mano porque se olvidó de marcarla. */
+function avisoEntradaManual(p, em, ahora, lugar) {
+  const cuando = Utilities.formatDate(ahora, ZONA, "dd/MM HH:mm"), dia = em.fecha.slice(8) + "/" + em.fecha.slice(5, 7);
+  const html = "<div style='font-family:Arial,sans-serif;font-size:15px'><h2 style='font-weight:normal'>La Caleta · Horarios</h2>" +
+    "<p><b>" + p.nombre + "</b> se olvidó de marcar la entrada y la cargó a mano a las " + Utilities.formatDate(ahora, ZONA, "HH:mm") +
+    ": puso que entró el " + dia + " a las <b>" + em.hora + "</b>.</p>" +
+    "<p>Ubicación al cargarla: " + (lugar.texto || "sin dato") + ". Quedó en amarillo en MARCAS para cruzarla con la puerta del club.</p>" +
+    "<p style='color:#888;font-size:13px'>Planilla: " + libro().getUrl() + "</p></div>";
+  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), "La Caleta · " + p.nombre + " cargó la entrada a mano (" + cuando + ")", "Abrí este mail en un programa que muestre HTML.", { htmlBody: html, name: "La Caleta" });
+}
+
 function avisoSalidaAfuera(p, abierta, hhmm, ahora, lugar, sinDato, min) {
   const cuando = Utilities.formatDate(ahora, ZONA, "dd/MM HH:mm");
   const dia = abierta.fecha.slice(8) + "/" + abierta.fecha.slice(5, 7);
@@ -690,16 +730,17 @@ function avisoDiario(prueba) {
   leerPersonal().forEach(p => personal[p.nombre] = p);
   const v = libro().getSheetByName("MARCAS").getDataRange().getDisplayValues();
   const ayer = fecha(new Date(Date.now() - 86400000));
-  const olvidos = [], afuera = [], cargadas = [], pausas = [];
+  const olvidos = [], afuera = [], cargadas = [], pausas = [], entradasMano = [];
   for (let i = 1; i < v.length; i++) {
     const [f, nombre, entrada, salida, , origen, , lugarIn, lugarOut] = v[i];
     if (!nombre) continue;
     if (!salida && esOlvido(f, entrada)) olvidos.push({ nombre, f, entrada });
     if (f === ayer && /\*/.test(v[i][12] || "")) pausas.push({ nombre, f, entrada, salida, detalle: v[i][12] });
     if (f === ayer && !/^(afuera|sin ubicación)/.test(origen) && (/^NO/.test(lugarIn) || /^NO/.test(lugarOut))) afuera.push({ nombre, f, entrada, salida, lugar: /^NO/.test(lugarIn) ? lugarIn : lugarOut });
+    if (/^entrada a mano/.test(origen) && origen.indexOf(Utilities.formatDate(new Date(Date.now() - 86400000), ZONA, "dd/MM")) >= 0) entradasMano.push({ nombre, f, entrada, salida });
     if (/^(olvido|afuera|sin ubicación)/.test(origen) && origen.indexOf(Utilities.formatDate(new Date(Date.now() - 86400000), ZONA, "dd/MM")) >= 0) cargadas.push({ nombre, f, entrada, salida, afuera: /^afuera/.test(origen), sinUbic: /^sin ubicación/.test(origen), lugar: lugarOut });
   }
-  if (!olvidos.length && !afuera.length && !cargadas.length && !pausas.length && !prueba) return;
+  if (!olvidos.length && !afuera.length && !cargadas.length && !pausas.length && !entradasMano.length && !prueba) return;
   const dia = f => f.slice(8) + "/" + f.slice(5, 7);
   const wa = (nombre, texto) => {
     const c = (personal[nombre] || {}).cel;
@@ -711,6 +752,11 @@ function avisoDiario(prueba) {
     html += "<h3>Se olvidaron de marcar la salida</h3><ul>";
     olvidos.forEach(o => html += "<li style='margin:8px 0'><b>" + o.nombre + "</b>: entró el " + dia(o.f) + " a las " + o.entrada + "." +
       wa(o.nombre, "Hola " + o.nombre + " 👋 el " + dia(o.f) + " te olvidaste de marcar la salida en la app de La Caleta. Entrá a lacaleta.ycr.com.ar/app, tocá tu nombre y cargá a qué hora saliste 🙏") + "</li>");
+    html += "</ul>";
+  }
+  if (entradasMano.length) {
+    html += "<h3>Entradas que cargaron a mano porque se olvidaron (cruzar con la puerta del club)</h3><ul>";
+    entradasMano.forEach(o => html += "<li style='margin:8px 0'><b>" + o.nombre + "</b>: " + dia(o.f) + ", entrada a mano a las " + o.entrada + (o.salida ? ", salió a las " + o.salida : "") + ".</li>");
     html += "</ul>";
   }
   if (cargadas.length) {
@@ -734,7 +780,7 @@ function avisoDiario(prueba) {
       wa(o.nombre, "Hola " + o.nombre + " 👋 el " + dia(o.f) + " tocaste Pausa en la app y no tocaste Vuelvo: la pausa se cerró sola cuando marcaste la salida. ¿Nos confirmás a qué hora volviste? 🙏") + "</li>");
     html += "</ul>";
   }
-  if (!olvidos.length && !afuera.length && !cargadas.length && !pausas.length) html += "<p>Prueba: los avisos quedaron activados. Todos los días a las " + (Number(libro().getSheetByName("CONFIG").getRange("B6").getValue()) || 12) + " h te llega este mail si hay algo para revisar.</p>";
+  if (!olvidos.length && !afuera.length && !cargadas.length && !pausas.length && !entradasMano.length) html += "<p>Prueba: los avisos quedaron activados. Todos los días a las " + (Number(libro().getSheetByName("CONFIG").getRange("B6").getValue()) || 12) + " h te llega este mail si hay algo para revisar.</p>";
   html += "<p style='color:#888;font-size:13px'>Planilla: " + libro().getUrl() + "</p></div>";
   MailApp.sendEmail(Session.getEffectiveUser().getEmail(), (prueba ? "Prueba · " : "") + "La Caleta · avisos de horarios", "Abrí este mail en un programa que muestre HTML.", { htmlBody: html, name: "La Caleta" });
 }
@@ -1410,7 +1456,28 @@ function abrir(n) {
         exito(tituloMarca(partes[0], n), partes.slice(1).join(". "));
       }).withFailureHandler(function (err) { msg.hidden = true; fallo(errTxt(err)); bpausa.disabled = false; }).marcar(n, pin, a && a.pausa ? "vuelvo" : "pausa", null, null, "");
     };
-    acciones = el("div", { style: "display:grid;gap:14px" }, el("div", { className: "big" }, bin, bout), bpausa, cajaAfuera);
+    // Se olvidó de marcar la entrada: pone la hora a mano. Queda para revisar (se cruza con la puerta del club) y le llega un mail a Matías.
+    var bolvEnt = el("button", { type: "button", className: "close", textContent: "Me olvidé de marcar la entrada", hidden: !!a });
+    var horaEnt = campoHora("horaEnt");
+    var guardarEnt = el("button", { type: "button", className: "solo b-in", textContent: "Guardar entrada a esa hora" });
+    var cajaEnt = el("div", { style: "display:grid;gap:10px", hidden: true },
+      el("label", { className: "hint", htmlFor: "horaEnt", textContent: "¿A qué hora entraste? (4 números, ej. 17:00). Queda para revisar con la puerta del club." }), horaEnt, guardarEnt);
+    bolvEnt.onclick = function () { cajaEnt.hidden = !cajaEnt.hidden; if (!cajaEnt.hidden) horaEnt.focus(); };
+    guardarEnt.onclick = function () {
+      if (!pinOk()) return;
+      if (!horaOk(horaEnt.value)) { mostrar("Poné la hora en que entraste con 4 números, por ejemplo 17:00.", true); return; }
+      var numero = cel.value.replace(/[^0-9]/g, "");
+      if (pideCel && numero.length !== 10) { mostrar("Primero poné tu celular y tocá Guardar celular.", true); return; }
+      guardarEnt.disabled = true; mostrar("Guardando…", false);
+      ubicacion(function (pos) {
+        google.script.run.withSuccessHandler(function (r) {
+          if (!r.ok) { msg.hidden = true; fallo(r.texto); guardarEnt.disabled = false; return; }
+          exito("Entrada marcada " + horaEnt.value, "Como la cargaste a mano, Matías la va a revisar.", n);
+        }).withFailureHandler(function (err) { msg.hidden = true; fallo(errTxt(err)); guardarEnt.disabled = false; }).marcar(n, pin, "entradaManual", pos, horaEnt.value, pideCel ? numero : "");
+      });
+    };
+    horaEnt.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); horaEnt.blur(); guardarEnt.click(); } });
+    acciones = el("div", { style: "display:grid;gap:14px" }, el("div", { className: "big" }, bin, bout), bpausa, cajaAfuera, bolvEnt, cajaEnt);
     var cajaCel = el("div", { style: "display:grid;gap:10px" },
       el("label", { className: "hint", htmlFor: "cel", textContent: "Primero poné tu PIN y tu celular (una sola vez), para avisarte por WhatsApp si te olvidás de marcar:" }), cel, guardarCel);
     if (pideCel) acciones = el("div", { style: "display:grid;gap:14px" }, cajaCel, acciones);
