@@ -23,7 +23,7 @@ function activarSemanaSola() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === "semanaSola").forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger("semanaSola").timeBased().onWeekDay(ScriptApp.WeekDay.SATURDAY).atHour(HORA_SEMANA_SOLA)
     .inTimezone("America/Argentina/Buenos_Aires").create();
-  anotarSemanaSola("reloj activado; el próximo sábado pone " + ddmm(semanaQueSePaga(new Date())));
+  anotarSemanaSola("reloj activado: sábados a las 6");
 }
 
 /** El sábado (como "aaaa-mm-dd") en que empieza la semana que se paga el sábado de hoy o el último sábado. */
