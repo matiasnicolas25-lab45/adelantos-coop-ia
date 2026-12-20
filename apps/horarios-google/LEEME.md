@@ -26,6 +26,10 @@ Planilla: "Horarios La Caleta" en la carpeta "La Caleta — Sistema" de Drive
   Transferencia = TOTAL − Efectivo. Menú **La Caleta → Armar mensajes de cobro** deja en la columna Mensaje el
   texto para WhatsApp; **Guardar liquidación de la semana** la copia a una hoja "Liq dd-mm-aaaa" y limpia lo
   cargado a mano. Antes de liquidar, poner en la celda amarilla C1 el sábado de la semana que se paga.
+- **SEMANA sola** (`SemanaSola.gs`, archivo aparte del mismo proyecto): cada sábado a las 6 (hora de Argentina) pone
+  en C1 el sábado de la semana que se paga ese día. Si hay algo cargado a mano, antes lo guarda en "Liq dd-mm-aaaa" y
+  lo limpia; si esa hoja ya existe, no cambia nada. Se instala ejecutando una vez `activarSemanaSola`. Queda anotado
+  en CONFIG, fila "SEMANA sola (no tocar)".
 - **PERSONAL**: nombre, PIN (4 números; vacío = cada uno lo elige la primera vez que usa la app; para resetearlo, borrarlo), valor hora, activo (NO = dado de baja).
 - **MARCAS**: cada turno (fecha, nombre, entrada, salida, horas). Se corrige a mano acá.
 - **Ubicación**: al marcar, el celular pide permiso de ubicación. En MARCAS quedan "En el club al entrar / al
