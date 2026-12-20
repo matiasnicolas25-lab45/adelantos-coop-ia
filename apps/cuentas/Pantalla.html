@@ -19,6 +19,8 @@ header{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:1
 .brand small{display:block;font:600 13px var(--f-body);color:var(--muted);margin-top:4px;letter-spacing:0}
 .yo{font-size:13px;color:var(--muted);text-align:right}
 .yo button{font:600 13px var(--f-body);background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;padding:2px}
+.recordar{display:flex;gap:10px;align-items:center;font-weight:400;font-size:15px;justify-content:center}
+.recordar input{width:20px;height:20px;margin:0}
 h2{margin:0;font:600 15px var(--f-body);color:var(--muted)}
 .total{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:4px}
 .total b{font:34px/1.1 var(--f-display);font-variant-numeric:tabular-nums}
@@ -88,8 +90,10 @@ nav button.on{background:var(--ink);color:var(--paper)}
       <p class="nota" id="pinTxt"></p>
       <div class="pin" id="dots"><span></span><span></span><span></span><span></span></div>
       <div class="pad" id="pad"></div>
+      <label class="recordar"><input type="checkbox" id="recordar"> Recordarme en este celular (30 días)</label>
       <p class="aviso" id="pinErr" hidden></p>
     </div>
+    <button class="ghost" id="bIrHorarios" type="button">Ir a Horarios</button>
   </section>
 
   <section id="vApp" hidden style="display:grid;gap:16px">
@@ -148,9 +152,31 @@ function avisoBloqueados() {
 function cerrar() { $("sheet").hidden = true; $("box").textContent = ""; }
 $("sheet").addEventListener("click", function (e) { if (e.target === this) cerrar(); });
 
+/* ---------- celular recordado: entrar una vez y pasar de horarios a caja ----------
+   La llave se guarda en lc_caja_celu. La página de horarios (misma dirección, lacaleta.ycr.com.ar) la ve y muestra
+   su botón Caja solo en los celulares donde alguien de caja tildó "Recordarme". */
+var CLAVE_CELU = "lc_caja_celu";
+var HORARIOS_URL = "https://lacaleta.ycr.com.ar/app/";
+function leerCelu() { try { return localStorage.getItem(CLAVE_CELU) || ""; } catch (e) { return ""; } }
+function guardarCelu(v) { try { if (v) localStorage.setItem(CLAVE_CELU, v); else localStorage.removeItem(CLAVE_CELU); } catch (e) {} }
+function irAHorarios() { try { window.top.location.href = HORARIOS_URL; } catch (e) { window.open(HORARIOS_URL, "_blank"); } }
+function salir() {
+  var llave = leerCelu(); guardarCelu("");
+  if (llave) run("entrar", "", "olvidar:" + llave).catch(function () {});
+  TOKEN = null; entrarPantalla();
+}
+$("bIrHorarios").onclick = irAHorarios;
+
 /* ---------- entrar con PIN ---------- */
 function entrarPantalla() {
   $("vApp").hidden = true; $("vEntrar").hidden = false; $("cargando").hidden = true; $("yo").textContent = ""; cerrar();
+  var llave = leerCelu();
+  if (llave) {
+    $("vEntrar").hidden = true; $("cargando").hidden = false;
+    run("entrar", "", "celu:" + llave).then(function (r) { TOKEN = r.token; cargar(); })
+      .catch(function () { guardarCelu(""); entrarPantalla(); });
+    return;
+  }
   run("nombresAcceso").then(function (ns) {
     var c = $("nombres"); c.textContent = "";
     ns.forEach(function (n) {
@@ -180,7 +206,7 @@ function tecla(k) {
 }
 function mandarPin() {
   entrando = true; $("bEnter").disabled = true; $("bEnter").textContent = "Entrando…";
-  run("entrar", usuario, pin).then(function (r) { TOKEN = r.token; $("vEntrar").hidden = true; cargar(); })
+  run("entrar", usuario, pin, $("recordar").checked).then(function (r) { TOKEN = r.token; if (r.celu) guardarCelu(r.celu); $("vEntrar").hidden = true; cargar(); })
     .catch(function (e) { pin = ""; puntos(); $("pinErr").hidden = false; $("pinErr").textContent = e.message; })
     .then(function () { entrando = false; $("bEnter").textContent = "Entrar"; puntos(); });
 }
@@ -213,8 +239,9 @@ function cargar() {
       // el saldo y los recargos van tal cual vienen del Excel de Resto Soft; el 2,5 % solo se suma si alguien toca el botón
       c.restoSoft = c.actual; c.recargoExtra = c.restoSoft > 0 && !c.sinRecargo ? c.recargoSumado || 0 : 0; c.actual = c.restoSoft + c.recargoExtra;
     });
-    $("yo").innerHTML = esc(d.yo.nombre) + '<br><button id="bSalir">Salir</button>';
-    $("bSalir").onclick = function () { TOKEN = null; entrarPantalla(); };
+    $("yo").innerHTML = esc(d.yo.nombre) + '<br><button id="bHorarios">Horarios</button> · <button id="bSalir">Salir</button>';
+    $("bHorarios").onclick = irAHorarios;
+    $("bSalir").onclick = salir;
     $("per").textContent = d.periodo ? "Cuentas corrientes · " + dm(d.periodo.desde) + " al " + dm(d.periodo.hasta) : "Cuentas corrientes";
     dibujar();
     traerCuits();   // la lista de CUIT queda lista para la factura A

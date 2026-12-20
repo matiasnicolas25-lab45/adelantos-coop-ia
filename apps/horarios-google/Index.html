@@ -31,6 +31,7 @@
   nav { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px; }
   nav button { font: 600 15px var(--f-body); padding: 10px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; }
   nav button.on { background: var(--ink); color: var(--paper); }
+  nav.tres { grid-template-columns: 1fr 1fr 1fr; }
   h2 { margin: 0; font: 600 12px var(--f-body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
   section { display: grid; gap: 10px; }
   .list { display: grid; gap: 8px; }
@@ -190,6 +191,7 @@
   <nav>
     <button type="button" id="tabMarcar" class="on">Horarios</button>
     <button type="button" id="tabPrecios">Precios</button>
+    <button type="button" id="tabCaja" hidden>Caja</button>
   </nav>
 
   <div id="vistaMarcar" class="vista">
@@ -288,6 +290,17 @@ function mostrarVista(cual) {
 }
 $("tabMarcar").onclick = function () { mostrarVista("marcar"); };
 $("tabPrecios").onclick = function () { mostrarVista("precios"); };
+/* Botón Caja: solo en los celulares donde alguien de caja entró con su PIN y tildó "Recordarme" (la app de caja
+   deja la llave lc_caja_celu en este celular). Lleva a la caja, que entra sola sin pedir PIN. */
+(function () {
+  var hay = false; try { hay = !!localStorage.getItem("lc_caja_celu"); } catch (e) {}
+  if (!hay) return;
+  $("tabCaja").hidden = false; $("tabCaja").parentNode.className = "tres";
+  $("tabCaja").onclick = function () {
+    var u = "https://lacaleta.ycr.com.ar/caja/";
+    try { window.top.location.href = u; } catch (e) { window.open(u, "_blank"); }
+  };
+})();
 
 /* ---------- horarios ---------- */
 var primeraVez = true;

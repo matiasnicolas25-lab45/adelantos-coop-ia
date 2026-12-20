@@ -108,8 +108,59 @@ function nombresAcceso() {
   return filas("ACCESO").filter(r => r[0]).map(r => ({ nombre: String(r[0]), nuevo: false }));
 }
 
-function entrar(nombre, pin) {
+/* ---------- recordar este celular ----------
+ * Para entrar una vez y pasar de horarios a caja (y de vuelta) sin volver a poner el PIN.
+ * Solo si la persona tilda "Recordarme en este celular" al entrar con su PIN de caja.
+ * La llave queda en el celular (localStorage, compartido con la página de horarios porque las dos están en
+ * lacaleta.ycr.com.ar) y acá en Propiedades del script ("celu_" + llave), con el nombre, una huella del PIN y
+ * el vencimiento. Deja de andar sola si: pasan DIAS_RECORDAR días, la persona sale de ACCESO, queda bloqueada,
+ * le cambian o borran el PIN, o toca Salir. No cambia quién puede entrar a caja: solo los que están en ACCESO.
+ */
+const DIAS_RECORDAR = 30;
+function huellaPin(pin, llave) { return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, llave + "|" + pin)); }
+function llaveValida(llave) { return /^[0-9a-f]{64}$/.test(String(llave || "")); }
+function recordarCelu(nombre, pin) {
+  const llave = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "").toLowerCase();
+  const props = PropertiesService.getScriptProperties(), ahora = Date.now();
+  // de paso, borra las llaves vencidas
+  Object.keys(props.getProperties()).forEach(function (k) {
+    if (k.indexOf("celu_") !== 0) return;
+    try { if (JSON.parse(props.getProperty(k)).vence < ahora) props.deleteProperty(k); } catch (e) { props.deleteProperty(k); }
+  });
+  props.setProperty("celu_" + llave, JSON.stringify({ nombre: nombre, huella: huellaPin(pin, llave), vence: ahora + DIAS_RECORDAR * 864e5 }));
+  return llave;
+}
+function olvidarCelu(llave) {
+  if (llaveValida(llave)) PropertiesService.getScriptProperties().deleteProperty("celu_" + llave);
+  return null;
+}
+function entrarConCelu(llave) {
+  const NO = "Volvé a poner tu PIN.";
+  if (!llaveValida(llave)) throw new Error(NO);
+  const props = PropertiesService.getScriptProperties(), guardada = props.getProperty("celu_" + llave);
+  if (!guardada) throw new Error(NO);
+  let c; try { c = JSON.parse(guardada); } catch (e) { props.deleteProperty("celu_" + llave); throw new Error(NO); }
+  if (!(c.vence > Date.now())) { props.deleteProperty("celu_" + llave); throw new Error(NO); }
+  const v = hoja("ACCESO").getDataRange().getValues();
+  for (let i = 1; i < v.length; i++) {
+    if (String(v[i][0]) !== c.nombre) continue;
+    const pinHoy = String(v[i][1]).trim().replace(/^'/, "");
+    if (String(v[i][4] || "").trim() || !pinHoy || huellaPin(pinHoy, llave) !== c.huella) break;
+    const rol = String(v[i][2] || "usuario"), token = Utilities.getUuid();
+    CacheService.getScriptCache().put("t_" + token, JSON.stringify({ nombre: c.nombre, rol: rol }), 6 * 3600);
+    return { token: token, nombre: c.nombre, rol: rol, nuevo: false };
+  }
+  props.deleteProperty("celu_" + llave);
+  throw new Error(NO);
+}
+
+/** Entrar con nombre y PIN. Con recordar = true devuelve además "celu", la llave para este celular.
+ * Mismo nombre de función para no tocar la página de WordPress: pin "celu:LLAVE" entra con el celular recordado
+ * y pin "olvidar:LLAVE" borra esa llave (botón Salir). */
+function entrar(nombre, pin, recordar) {
   pin = String(pin || "");
+  if (pin.indexOf("celu:") === 0) return entrarConCelu(pin.slice(5));
+  if (pin.indexOf("olvidar:") === 0) return olvidarCelu(pin.slice(8));
   if (!/^\d{4}$/.test(pin)) throw new Error("El PIN son 4 números.");
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
@@ -133,7 +184,9 @@ function entrar(nombre, pin) {
     if (Number(v[i][3])) sh.getRange(i + 1, 4).setValue(0);
     const token = Utilities.getUuid();
     CacheService.getScriptCache().put("t_" + token, JSON.stringify({ nombre: nombre, rol: String(v[i][2] || "usuario") }), 6 * 3600);
-    return { token: token, nombre: nombre, rol: String(v[i][2] || "usuario"), nuevo: false };
+    const r = { token: token, nombre: nombre, rol: String(v[i][2] || "usuario"), nuevo: false };
+    if (recordar === true) r.celu = recordarCelu(nombre, guardado);
+    return r;
   }
   throw new Error("Ese nombre no está en la lista de acceso.");
   } finally { lock.releaseLock(); }
