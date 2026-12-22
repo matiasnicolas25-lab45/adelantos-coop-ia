@@ -36,6 +36,15 @@ prueba("se puede cargar", () => {
   const src = fs.readFileSync(path.join(raiz, "apps/horarios-google/Codigo.gs"), "utf8");
   H = new Function("Utilities", "LockService", src + "\nreturn { horaMal, minutosAntes, MIN_AFUERA_BLOQUEO, MIN_AFUERA_AVISO, duracion: typeof duracion === 'function' ? duracion : null, pausaAbierta, minutosPausa, cerrarPausaAlSalir, FORMULA_HORAS, socioDelArchivo, entradaManual };")(Utilities, LockService);
 });
+prueba("cartel verde: la hora sale entera, con o sin punto final", () => {
+  // Se prueba la pantalla tal como la recibe el celular (PANTALLA ya armada), no el archivo suelto.
+  const src = fs.readFileSync(path.join(raiz, "apps/horarios-google/Codigo.gs"), "utf8");
+  const pantalla = new Function(src.slice(src.indexOf("const PANTALLA = `")) + "\nreturn PANTALLA;")();
+  const titulo = new Function(pantalla.match(/function tituloMarca[^]*?\n}/)[0] + "\nreturn tituloMarca;")();
+  igual(titulo("¡Listo Ana! Entraste a las 14:05", "Ana"), "Entrada marcada 14:05");
+  igual(titulo("¡Listo Ana! Entraste a las 14:05.", "Ana"), "Entrada marcada 14:05");
+  igual(titulo("¡Listo Ana! Saliste a las 18:30", "Ana"), "Salida marcada 18:30");
+});
 prueba("entrada a mano: de hoy, de ayer si cruzó la medianoche, nunca de hace más de 14 h", () => {
   const ahora = new Date("2026-12-19T18:00:00-03:00");
   const a = H.entradaManual("17:00", ahora); igual(a.fecha, "2026-12-19"); igual(a.hora, "17:00");
