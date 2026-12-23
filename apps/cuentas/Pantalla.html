@@ -926,14 +926,31 @@ function pasoRecargos() {
 }
 function botonRecargosSemana() {
   var b = $("bRecSem"), n = pasoRecargos().n;
-  b.hidden = !n; b.disabled = n === 5;
+  b.hidden = !n; b.disabled = false;
   b.textContent = n === 5 ? "Listo ✓ Ya podés mandar los mensajes"
     : n ? "Paso " + n + " de 4: " + ["subí el Excel de hoy", "bajá los recargos (" + recargosSemana().length + ")", "cargá el archivo en Resto Soft", "subí el Excel nuevo"][n - 1] : "";
+}
+/** La explicación completa, para que la vea cualquiera: los 4 pasos, con ✓ en los que ya están hechos. */
+function verPasos() {
+  var n = pasoRecargos().n, B = $("box");
+  var P = [["Subí el Excel de hoy", "En Resto Soft: Clientes → Cuentas corrientes → Detalle de consumos. Bajalo y subilo a la app."],
+    ["Bajá los recargos", "La app calcula el " + pct() + " de cada uno. Tocá el renglón del paso y bajá el archivo."],
+    ["Cargá el archivo en Resto Soft", "Utiles → Sincronizar Datos → Importar Datos → elegí el archivo. Una sola vez. Después tocá Ya lo cargué."],
+    ["Subí el Excel nuevo", "Bajá otra vez el Excel de Resto Soft, que ahora trae los recargos, y subilo a la app."]];
+  $("sheet").hidden = false;
+  B.innerHTML = '<div class="top"><div><h3>Recargos del miércoles</h3><div class="sub">Son 4 pasos, siempre en este orden</div></div><button class="close" id="x">Cerrar</button></div>' +
+    P.map(function (q, i) {
+      var hecho = i + 1 < n;
+      return '<div style="display:grid;grid-template-columns:34px 1fr;gap:12px"><span class="av" style="width:34px;height:34px' + (hecho ? ';background:var(--in);color:var(--card);border-color:var(--in)' : i + 1 === n ? ';background:var(--ink);color:var(--paper)' : '') + '">' + (hecho ? "✓" : i + 1) + '</span><div><b>' + q[0] + '</b><div class="sub">' + q[1] + '</div></div></div>';
+    }).join("") +
+    '<p class="' + (n === 5 ? "bien" : "nota") + '">' + (n === 5 ? "Está todo hecho. Ya podés mandar los mensajes desde la lista Deben." : "Cuando estén los 4, recién ahí se mandan los mensajes.") + '</p>';
+  $("x").onclick = cerrar;
 }
 $("bRecSem").onclick = function () {
   var p = pasoRecargos(), B = $("box");
   if (p.n === 2) return listaRecargos();
-  if (!p.n || p.n === 5) return;
+  if (!p.n) return;
+  if (p.n === 5) return verPasos();
   var tit = { 1: "Subí el Excel de hoy", 3: "Cargá el archivo en Resto Soft", 4: "Subí el Excel nuevo" }[p.n];
   var txt = { 1: "En Resto Soft: Clientes → Cuentas corrientes → Detalle de consumos. Bajalo y subilo acá.",
     3: "En Resto Soft: Utiles → Sincronizar Datos → Importar Datos → elegí el archivo de recargos que bajaste. Cargalo una sola vez.",
@@ -942,8 +959,9 @@ $("bRecSem").onclick = function () {
   B.innerHTML = '<div class="top"><div><h3>' + tit + '</h3><div class="sub">Paso ' + p.n + ' de 4</div></div><button class="close" id="x">Cerrar</button></div>' +
     (p.noVino ? '<p class="aviso">El último Excel vino sin los recargos. Fijate si el archivo se cargó en Resto Soft. Si ya estaba cargado, no lo cargues de nuevo: bajá otra vez el Excel y subilo.</p>' : '') +
     '<p style="margin:0">' + txt + '</p>' +
-    (p.n === 3 ? '<button class="solo" id="bYaCargue">Ya lo cargué</button><button class="ghost" id="bOtroArch">No tengo el archivo</button>' : '<button class="solo" id="bSubir">Subir el Excel</button>');
-  $("x").onclick = cerrar;
+    (p.n === 3 ? '<button class="solo" id="bYaCargue">Ya lo cargué</button><button class="ghost" id="bOtroArch">No tengo el archivo</button>' : '<button class="solo" id="bSubir">Subir el Excel</button>') +
+    '<button class="ghost" id="bVerPasos">Ver los 4 pasos</button>';
+  $("x").onclick = cerrar; $("bVerPasos").onclick = verPasos;
   if (p.n !== 3) { $("bSubir").onclick = function () { cerrar(); $("bCargar").click(); }; return; }
   $("bOtroArch").onclick = listaRecargos;
   $("bYaCargue").onclick = function () {
@@ -964,8 +982,8 @@ function listaRecargos() {
     '<p class="nota">En Resto Soft: Utiles → Sincronizar Datos → Importar Datos → elegí el archivo. La próxima vez que cargues el Excel de cuentas corrientes, los recargos ya vienen adentro y esta lista queda vacía.</p>' +
     rs.map(function (r) { return '<div class="resumen"><div><b>' + esc(r.nombre) + '</b><b>' + pesos(r.rec) + '</b></div><div><span class="nota">Código ' + esc(r.codigo) + ' · debe ' + pesos(r.saldo) + '</span></div></div>'; }).join("") +
     '<div class="resumen"><div><b>Total</b><b>' + pesos(t) + '</b></div></div>' +
-    '<button class="ghost" id="bCopRec">Copiar la lista</button>';
-  $("x").onclick = cerrar;
+    '<button class="ghost" id="bCopRec">Copiar la lista</button><button class="ghost" id="bVerPasos">Ver los 4 pasos</button>';
+  $("x").onclick = cerrar; $("bVerPasos").onclick = verPasos;
   $("bArchRS").onclick = function () {
     var bt = this; bt.disabled = true; bt.textContent = "Armando el archivo…";
     run("cargarRecargos", TOKEN, rs.map(function (r) { return { codigo: r.codigo, nombre: r.nombre, rec: r.rec }; })).then(function (d) {
