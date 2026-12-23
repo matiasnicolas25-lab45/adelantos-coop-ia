@@ -386,6 +386,26 @@ function marcarRecargoCargado(token, codigo, nombre, monto, semanas) {
   return true;
 }
 
+/* ---------- los 4 pasos de los recargos del miércoles (el renglón que guía en la pantalla) ----------
+   1 subir el Excel, 2 bajar el archivo de recargos, 3 cargarlo en Resto Soft, 4 subir el Excel nuevo.
+   En qué paso está sale de REGISTRO, así todos ven lo mismo desde cualquier teléfono. */
+const AVISO_IMPORTADO = "Avisó que cargó el archivo de recargos en Resto Soft";
+function pasosRecargos() {
+  const hoy = Utilities.formatDate(new Date(), ZONA, "yyyy-MM-dd");
+  const miercoles = masDias(hoy, -((new Date(hoy + "T12:00:00Z").getUTCDay() + 4) % 7));
+  const p = { hoy: hoy, miercoles: miercoles, archivo: "", cargado: false, excelDespues: false };
+  filas("REGISTRO").slice(-300).forEach(function (r) {
+    const f = hTxt(r[0]).match(/^(\d+)\/(\d+)\/(\d{4})/), a = String(r[2] || "");
+    if (!f) return;
+    const dia = f[3] + "-" + ("0" + f[2]).slice(-2) + "-" + ("0" + f[1]).slice(-2);
+    if (dia < miercoles) return;
+    if (a === "Armó el archivo de recargos para Resto Soft") { p.archivo = dia; p.cargado = false; p.excelDespues = false; }
+    else if (a === AVISO_IMPORTADO) { p.cargado = true; p.excelDespues = false; }
+    else if (a === "Cargó el Excel de Resto Soft" && p.archivo) p.excelDespues = true;
+  });
+  return p;
+}
+
 /* ---------- datos para la pantalla ---------- */
 
 function datos(token) {
@@ -421,7 +441,7 @@ function datos(token) {
     };
   });
   const bloqueados = yo.rol === "admin" ? filas("ACCESO").filter(r => r[0] && String(r[4] || "").trim()).map(r => String(r[0])) : [];
-  return { yo: yo, periodo: { desde: desde, hasta: hasta }, clientes: lista, alias: ALIAS_PAGO, recargo: RECARGO, nombres: mapaNombres(), recargosCobrados: recargosSinCargar(), bloqueados: bloqueados };
+  return { yo: yo, periodo: { desde: desde, hasta: hasta }, clientes: lista, alias: ALIAS_PAGO, recargo: RECARGO, nombres: mapaNombres(), recargosCobrados: recargosSinCargar(), bloqueados: bloqueados, pasos: pasosRecargos() };
 }
 
 function guardarCliente(token, codigo, d) {
@@ -521,6 +541,7 @@ function cargarRecargos(token, lista) {
   // Con lista: arma el archivo de recargos para Resto Soft (pasa por acá porque la página /caja de WordPress
   // solo deja llamar a las funciones de su lista, y esta ya estaba).
   if (Array.isArray(lista)) return archivoRecargos(token, lista);
+  if (lista === "importado") { registrar(quien(token).nombre, AVISO_IMPORTADO); return true; }   // paso 3: tocaron "Ya lo cargué"
   const yo = quien(token), sh = hoja("RECARGOS COBRADOS"), v = sh.getDataRange().getValues();
   let n = 0, total = 0;
   for (let i = 1; i < v.length; i++) if (!String(v[i][6] || "") && Number(v[i][4]) > 0) {

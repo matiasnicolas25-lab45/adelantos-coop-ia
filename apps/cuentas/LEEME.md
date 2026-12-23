@@ -26,3 +26,6 @@ cuentas de CONFIG). Después de cambiar el código: Implementar → Administrar 
 Para armar Codigo.gs desde las partes: `python3 armar.py`.
 Facturas: concepto 3 (Productos y Servicios), período y vto. de pago = día de la factura, "Servicio gastronómico",
 condición de venta "Otra", total con IVA 21 % incluido. PDF en la carpeta "Facturas La Caleta".
+
+## Los 4 pasos de los recargos (23/12/2026)
+El botón de recargos es un renglón que dice el paso que toca: 1 subir el Excel, 2 bajar los recargos, 3 cargarlos en Resto Soft ("Ya lo cargué"), 4 subir el Excel nuevo. Lo ven todos, desde el miércoles hasta que los recargos vienen en el Excel; después desaparece hasta el otro miércoles. El paso sale de la pestaña REGISTRO (`pasosRecargos` en app.gs, `pasoRecargos` en Pantalla.html).

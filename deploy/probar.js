@@ -185,7 +185,7 @@ function armarCuentas(planilla, arca) {
     facturaPdf = function () { return "https://drive.google.com/file/d/prueba/view"; };
     wsfe = function (metodo, cuerpo) { ENVIADOS.push([metodo, cuerpo]); return ARCA(metodo, cuerpo); };
     CacheService = { getScriptCache: () => ({ put() {}, get() { return null; } }) };
-    return { facturar, notaCredito, recuperarFaltantes, revisarConArca, fechaArca, entrar, esSinRecargo, cuentaExcluida, guardarRecargo, datos, PLANILLA };`)(Utilities, LockService, planilla, arca, enviados);
+    return { facturar, notaCredito, recuperarFaltantes, revisarConArca, fechaArca, entrar, esSinRecargo, cuentaExcluida, guardarRecargo, datos, cargarRecargos, PLANILLA };`)(Utilities, LockService, planilla, arca, enviados);
   C.enviados = enviados;
   return C;
 }
@@ -305,6 +305,27 @@ prueba("sin recargo 2,5 %: la pantalla no lo calcula y no deja sumarlo", () => {
   si(!san.sinRecargo && san.recargoApp > 0, "Santi debería tener recargo");
   let e = ""; try { C.guardarRecargo("t", 132, "DOMINE", 2500); } catch (x) { e = x.message; } si(/no lleva recargo/.test(e), "dejó sumar recargo a Domine");
   si(P.CONFIG.some(r => /^Sin recargo/.test(r[0]) && /COMISION/.test(r[1])), "no se agregó la fila de CONFIG");
+});
+prueba("recargos del miércoles: el renglón de la pantalla marca el paso que toca", () => {
+  const hoy = Utilities.formatDate(new Date(), "", "yyyy-MM-dd"), dma = hoy.split("-").reverse().join("/");
+  const mas = n => { const d = new Date(hoy + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const mie = mas(-((new Date(hoy + "T12:00:00Z").getUTCDay() + 4) % 7));
+  const html = fs.readFileSync(path.join(raiz, "apps/cuentas/Pantalla.html"), "utf8");
+  const i = html.indexOf("function recargoEstaSemana("), j = html.indexOf("function botonRecargosSemana(");
+  const paso = d => { d.clientes.forEach(c => { c.restoSoft = c.actual; }); const r = new Function("D", html.slice(i, j) + ";return pasoRecargos();")(d); return r.n + (r.noVino ? " no vino" : ""); };
+  const reg = a => P.REGISTRO.push([dma + " 10:00", "Raquel", a, "", ""]);
+  const EXCEL = "Cargó el Excel de Resto Soft", ARCH = "Armó el archivo de recargos para Resto Soft";
+  const P = { REGISTRO: [["enc"]], CONFIG: [["enc"]], MOVIMIENTOS: [["enc"]], SALDOS: [["enc"], [mas(-8), 1, "ANA", "", 10000, 10000, mas(-60)]] };
+  const C = armarCuentas(P, arcaFalsa({})), ver = (p, m) => igual(paso(C.datos("t")), p, m);
+  ver("1", "sin Excel de la semana");
+  P.SALDOS.push([hoy, 1, "ANA", "", 10000, 10000, mas(-60)]); reg(EXCEL); ver("2", "Excel subido");
+  reg(ARCH); ver("3", "archivo bajado");
+  reg(EXCEL); ver("3 no vino", "subió el Excel sin cargar los recargos");
+  C.cargarRecargos("t", "importado"); ver("4", "tocó Ya lo cargué");
+  P.MOVIMIENTOS.push([hoy, 1, hoy, "FA", "Actualización", 250, 0, 10250, ""]); reg(EXCEL); ver("5", "los recargos vinieron");
+  P.SALDOS.push([hoy, 2, "BETO", "", 0, 5000, mas(-60)]); P.MOVIMIENTOS.push([hoy, 2, mie, "FA", "Consumo", 5000, 0, 5000, ""]);
+  ver("5", "un consumo nuevo espera al otro miércoles");
+  P.SALDOS.push([hoy, 3, "CARO", "", 8000, 8000, mas(-60)]); ver("2", "falta el recargo de alguien que ya debía");
 });
 
 console.log("Permisos de Google (lista fija)");

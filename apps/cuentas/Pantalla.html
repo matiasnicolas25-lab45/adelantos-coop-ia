@@ -904,15 +904,56 @@ function recargosSemana() {
     .filter(function (r) { return r.rec >= 1; })
     .sort(function (a, b) { return a.nombre < b.nombre ? -1 : 1; });
 }
+/* Un solo renglón que dice el paso que toca, desde el miércoles hasta que los recargos están cargados. Lo ven todos. */
+/** ¿Falta el recargo de alguien que ya debía antes del miércoles? (los consumos nuevos esperan al miércoles que viene) */
+function faltanRecargos(w) {
+  var cod = {}; recargosSemana().forEach(function (r) { cod[r.codigo] = true; });
+  return D.clientes.some(function (c) {
+    if (!cod[c.codigo]) return false;
+    var antes = c.anterior, minimo = Infinity;
+    c.movs.forEach(function (m) { if (m.fecha < w) antes = m.saldo; else minimo = Math.min(minimo, m.saldo); });
+    return Math.min(antes, minimo) * D.recargo >= 1;
+  });
+}
+/** 0 = nada para hacer, 1 a 4 = el paso que toca, 5 = recién terminado. noVino = subieron el Excel y no trajo los recargos. */
+function pasoRecargos() {
+  var p = D && D.pasos; if (!p) return { n: 0 };
+  if (!D.periodo || D.periodo.hasta < p.miercoles) return { n: 1 };
+  if (p.archivo && !p.excelDespues) return { n: p.cargado ? 4 : 3 };
+  if (!faltanRecargos(p.miercoles)) return { n: p.archivo === p.hoy ? 5 : 0 };
+  if (p.archivo && !D.clientes.some(function (c) { return c.movs.some(function (m) { return m.tipo === "Actualización" && m.fecha >= p.archivo; }); })) return { n: 3, noVino: true };
+  return { n: 2 };
+}
 function botonRecargosSemana() {
-  var b = $("bRecSem"); if (!D || !D.periodo) { b.hidden = true; return; }
-  var rs = recargosSemana(), t = 0; rs.forEach(function (r) { t += r.rec; });
-  b.hidden = false;
-  b.innerHTML = rs.length ? "<b>Recargos " + pct() + " para cargar en Resto Soft: " + rs.length + "</b><br><small>Total " + pesos(t) + " · tocá para ver la lista</small>"
-    : "<b>Recargos " + pct() + " de esta semana: ya están todos en Resto Soft ✓</b>";
-  b.disabled = !rs.length;
+  var b = $("bRecSem"), n = pasoRecargos().n;
+  b.hidden = !n; b.disabled = n === 5;
+  b.textContent = n === 5 ? "Listo ✓ Ya podés mandar los mensajes"
+    : n ? "Paso " + n + " de 4: " + ["subí el Excel de hoy", "bajá los recargos (" + recargosSemana().length + ")", "cargá el archivo en Resto Soft", "subí el Excel nuevo"][n - 1] : "";
 }
 $("bRecSem").onclick = function () {
+  var p = pasoRecargos(), B = $("box");
+  if (p.n === 2) return listaRecargos();
+  if (!p.n || p.n === 5) return;
+  var tit = { 1: "Subí el Excel de hoy", 3: "Cargá el archivo en Resto Soft", 4: "Subí el Excel nuevo" }[p.n];
+  var txt = { 1: "En Resto Soft: Clientes → Cuentas corrientes → Detalle de consumos. Bajalo y subilo acá.",
+    3: "En Resto Soft: Utiles → Sincronizar Datos → Importar Datos → elegí el archivo de recargos que bajaste. Cargalo una sola vez.",
+    4: "Bajá otra vez el Excel de cuentas corrientes de Resto Soft, que ahora trae los recargos, y subilo acá." }[p.n];
+  $("sheet").hidden = false;
+  B.innerHTML = '<div class="top"><div><h3>' + tit + '</h3><div class="sub">Paso ' + p.n + ' de 4</div></div><button class="close" id="x">Cerrar</button></div>' +
+    (p.noVino ? '<p class="aviso">El último Excel vino sin los recargos. Fijate si el archivo se cargó en Resto Soft. Si ya estaba cargado, no lo cargues de nuevo: bajá otra vez el Excel y subilo.</p>' : '') +
+    '<p style="margin:0">' + txt + '</p>' +
+    (p.n === 3 ? '<button class="solo" id="bYaCargue">Ya lo cargué</button><button class="ghost" id="bOtroArch">No tengo el archivo</button>' : '<button class="solo" id="bSubir">Subir el Excel</button>');
+  $("x").onclick = cerrar;
+  if (p.n !== 3) { $("bSubir").onclick = function () { cerrar(); $("bCargar").click(); }; return; }
+  $("bOtroArch").onclick = listaRecargos;
+  $("bYaCargue").onclick = function () {
+    var b = this; b.disabled = true; b.textContent = "Anotando…";
+    run("cargarRecargos", TOKEN, "importado").then(function () {
+      D.pasos.cargado = true; D.pasos.excelDespues = false; dibujar(); $("bRecSem").onclick();
+    }).catch(function (e) { b.disabled = false; b.textContent = "Ya lo cargué"; alerta(e.message); });
+  };
+};
+function listaRecargos() {
   var rs = recargosSemana(), B = $("box"), t = 0;
   rs.forEach(function (r) { t += r.rec; });
   var txt = rs.map(function (r) { return r.codigo + "  " + r.nombre + "  " + pesos(r.rec); }).join(NL) + NL + NL + "TOTAL " + pesos(t);
@@ -929,6 +970,7 @@ $("bRecSem").onclick = function () {
     var bt = this; bt.disabled = true; bt.textContent = "Armando el archivo…";
     run("cargarRecargos", TOKEN, rs.map(function (r) { return { codigo: r.codigo, nombre: r.nombre, rec: r.rec }; })).then(function (d) {
       bt.hidden = true;
+      if (D.pasos) { D.pasos.archivo = D.pasos.hoy; D.pasos.cargado = false; D.pasos.excelDespues = false; botonRecargosSemana(); }
       var c = $("archRS");
       c.innerHTML = '<div class="resumen" style="gap:10px"><p class="bien" style="margin:0">Archivo listo: ' + d.cantidad + ' clientes, ' + pesos(d.total) + ' (caja ' + esc(d.caja) + ').</p>' +
         (d.salteados.length ? '<p class="aviso" style="margin:0">No entraron (cargalos a mano): ' + esc(d.salteados.join(", ")) + '</p>' : '') +
@@ -941,7 +983,7 @@ $("bRecSem").onclick = function () {
     var b = this;
     if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function () { b.textContent = "Copiada ✓"; }, function () { b.textContent = "No se pudo copiar"; });
   };
-};
+}
 /* ---------- recargos cobrados: se juntan para cargarlos de una vez en Resto Soft ---------- */
 function botonRecargos() {
   var rs = (D && D.recargosCobrados) || [], b = $("bRecCob"), t = 0;
