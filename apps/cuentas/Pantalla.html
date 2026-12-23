@@ -205,7 +205,7 @@ function mandarPin() {
 })();
 
 /* ---------- datos ---------- */
-function cargar() {
+function cargar(despues) {
   $("cargando").hidden = false;
   run("datos", TOKEN).then(function (d) {
     D = d; $("cargando").hidden = true; $("vApp").hidden = false;
@@ -219,6 +219,7 @@ function cargar() {
     dibujar();
     traerCuits();   // la lista de CUIT queda lista para la factura A
     avisoBloqueados();
+    if (despues) despues();
   }).catch(function (e) { $("cargando").textContent = e.message; });
 }
 function saldo(c) { return c.actual; }
@@ -927,8 +928,20 @@ function pasoRecargos() {
 function botonRecargosSemana() {
   var b = $("bRecSem"), n = pasoRecargos().n;
   b.hidden = !n; b.disabled = false;
-  b.textContent = n === 5 ? "Listo ✓ Ya podés mandar los mensajes"
+  b.textContent = textoPaso(n);
+}
+function textoPaso(n) {
+  return n === 5 ? "Listo ✓ Ya podés mandar los mensajes"
     : n ? "Paso " + n + " de 4: " + ["subí el Excel de hoy", "bajá los recargos (" + recargosSemana().length + ")", "cargá el archivo en Resto Soft", "subí el Excel nuevo"][n - 1] : "";
+}
+/** Al terminar un paso, muestra cuál sigue y lleva ahí con un toque. */
+function mostrarSigue() {
+  var h = $("sigue"), n = pasoRecargos().n; if (!h) return;
+  h.textContent = ""; if (!n) return;
+  var b = document.createElement("button"); b.className = "solo"; b.type = "button"; b.id = "bSigue";
+  b.textContent = n === 5 ? textoPaso(5) : "Seguí con el " + textoPaso(n).charAt(0).toLowerCase() + textoPaso(n).slice(1);
+  b.onclick = n === 5 ? cerrar : function () { $("bRecSem").onclick(); };
+  h.appendChild(b);
 }
 /** La explicación completa, para que la vea cualquiera: los 4 pasos, con ✓ en los que ya están hechos. */
 function verPasos() {
@@ -993,8 +1006,8 @@ function listaRecargos() {
       c.innerHTML = '<div class="resumen" style="gap:10px"><p class="bien" style="margin:0">Archivo listo: ' + d.cantidad + ' clientes, ' + pesos(d.total) + ' (caja ' + esc(d.caja) + ').</p>' +
         (d.salteados.length ? '<p class="aviso" style="margin:0">No entraron (cargalos a mano): ' + esc(d.salteados.join(", ")) + '</p>' : '') +
         '<button class="solo" id="bBajRS" type="button">Bajar el archivo a la compu</button>' +
-        '<p class="nota" style="margin:0">También quedó en la carpeta RESTOSOFT de Drive como <b>' + esc(d.nombre) + '</b>.</p></div>';
-      $("bBajRS").onclick = function () { bajarArchivo(d, "application/octet-stream"); };
+        '<p class="nota" style="margin:0">También quedó en la carpeta RESTOSOFT de Drive como <b>' + esc(d.nombre) + '</b>.</p><div id="sigue"></div></div>';
+      $("bBajRS").onclick = function () { bajarArchivo(d, "application/octet-stream"); this.className = "ghost"; this.textContent = "Bajar de nuevo"; mostrarSigue(); };
     }).catch(function (e) { bt.disabled = false; bt.textContent = "Armar archivo para Resto Soft (todos de una vez)"; alerta(e.message); });
   };
   $("bCopRec").onclick = function () {
@@ -1103,8 +1116,9 @@ $("bCargar").onclick = function () {
         $("sheet").hidden = false;
         $("box").innerHTML = '<div class="top"><h3>Excel cargado</h3><button class="close" id="x">Listo</button></div><p class="bien">Período ' + dm(r.desde) + ' al ' + dm(r.hasta) + ': ' + r.clientes + ' clientes.</p>' +
           (r.nuevos ? '<p class="nota">' + r.nuevos + ' clientes nuevos: revisales el saludo y el WhatsApp la primera vez.</p>' : '') +
-          (r.productosNuevos ? '<p class="nota">' + r.productosNuevos + ' productos nuevos de Resto Soft: revisá cómo se escriben en la pestaña NOMBRES de la planilla.</p>' : '');
-        $("x").onclick = function () { cerrar(); cargar(); };
+          (r.productosNuevos ? '<p class="nota">' + r.productosNuevos + ' productos nuevos de Resto Soft: revisá cómo se escriben en la pestaña NOMBRES de la planilla.</p>' : '') + '<div id="sigue"></div>';
+        $("x").onclick = cerrar;
+        cargar(mostrarSigue);
       }).catch(function (e) { b.disabled = false; b.textContent = "Cargar Excel nuevo"; $("sheet").hidden = false; $("box").innerHTML = '<p class="aviso">' + esc(e.message) + '</p><button class="ghost" id="x">Cerrar</button>'; $("x").onclick = cerrar; });
     };
     lector.readAsArrayBuffer(f);
