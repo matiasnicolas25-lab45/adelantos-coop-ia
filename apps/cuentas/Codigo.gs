@@ -474,8 +474,9 @@ function importar(token, base64, nombreArchivo) {
       c.movs.forEach(m => fm.push([periodo, c.codigo, m.fecha, m.comp, m.tipo, m.debe, m.haber, m.saldo,
         m.items.map(i => i.cant + "× " + i.desc + " = " + i.importe).join(" | ")]));
     });
+    const deHoy = {}; filas("SALDOS").forEach(r => { if (fTxt(r[0]) === periodo) deHoy[String(r[1])] = Number(r[5]); });
     reemplazarPeriodo(hoja("SALDOS"), periodo, fs, [1, 7, 8]);
-    arrastrarEstado(periodo, fs, yo.nombre);
+    arrastrarEstado(periodo, fs, yo.nombre, deHoy);
     reemplazarPeriodo(hoja("MOVIMIENTOS"), periodo, fm, [1, 3]);
 
     const cs = hoja("CLIENTES"), cv = cs.getDataRange().getValues(), ya = {};
@@ -686,13 +687,20 @@ function anotarRecargoCobrado(periodo, codigo, nombre, monto, quienNombre) {
  * Al cargar un Excel nuevo, lo que se hizo con el anterior no se pierde: si el cliente sigue debiendo,
  * pasan la marca de "mensaje enviado" y el recargo sumado. Si pagó todo con el recargo (en Resto Soft queda
  * a favor justo el recargo), el recargo se anota solo como cobrado.
+ * deHoy = lo que debía cada uno en el Excel anterior del mismo día: si la deuda cambió, vuelve a Deben.
  */
-function arrastrarEstado(periodo, saldos, quienNombre) {
+function arrastrarEstado(periodo, saldos, quienNombre, deHoy) {
   const sh = hoja("ESTADO"), v = sh.getDataRange().getValues(), ya = {}, ult = {}, cli = {};
   saldos.forEach(r => cli[String(r[1])] = { nombre: String(r[2]), actual: Number(r[5]) });
   for (let i = 1; i < v.length; i++) {
     const p = fTxt(v[i][0]), k = String(v[i][1]);
-    if (p === periodo) ya[k] = true;
+    if (p === periodo) {
+      ya[k] = true;
+      const c = cli[k], previo = (deHoy || {})[k], rec = Number(v[i][6]) || 0;
+      if (!c || previo == null || Math.abs(previo - c.actual) < 1 || String(v[i][4] || "") || (!String(v[i][2] || "") && !rec)) continue;
+      if (rec > 0 && c.actual <= -rec + 1) anotarRecargoCobrado(periodo, k, c.nombre, rec, quienNombre + " (automático: pagó con el recargo)");
+      sh.getRange(i + 1, 3, 1, 5).setValues([["", "", "", "", ""]]);
+    }
     else if (p < periodo && (!ult[k] || p >= fTxt(ult[k][0]))) ult[k] = v[i];
   }
   const antes = {}; filas("SALDOS").forEach(r => { const p = fTxt(r[0]); if (p !== periodo) antes[p + "|" + String(r[1])] = Number(r[5]); });

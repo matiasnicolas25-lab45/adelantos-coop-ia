@@ -185,7 +185,7 @@ function armarCuentas(planilla, arca) {
     facturaPdf = function () { return "https://drive.google.com/file/d/prueba/view"; };
     wsfe = function (metodo, cuerpo) { ENVIADOS.push([metodo, cuerpo]); return ARCA(metodo, cuerpo); };
     CacheService = { getScriptCache: () => ({ put() {}, get() { return null; } }) };
-    return { facturar, notaCredito, recuperarFaltantes, revisarConArca, fechaArca, entrar, esSinRecargo, cuentaExcluida, guardarRecargo, datos, cargarRecargos, PLANILLA };`)(Utilities, LockService, planilla, arca, enviados);
+    return { facturar, notaCredito, recuperarFaltantes, revisarConArca, fechaArca, entrar, esSinRecargo, cuentaExcluida, guardarRecargo, datos, cargarRecargos, arrastrarEstado, PLANILLA };`)(Utilities, LockService, planilla, arca, enviados);
   C.enviados = enviados;
   return C;
 }
@@ -326,6 +326,16 @@ prueba("recargos del miércoles: el renglón de la pantalla marca el paso que to
   P.SALDOS.push([hoy, 2, "BETO", "", 0, 5000, mas(-60)]); P.MOVIMIENTOS.push([hoy, 2, mie, "FA", "Consumo", 5000, 0, 5000, ""]);
   ver("5", "un consumo nuevo espera al otro miércoles");
   P.SALDOS.push([hoy, 3, "CARO", "", 8000, 8000, mas(-60)]); ver("2", "falta el recargo de alguien que ya debía");
+});
+prueba("dos Excel el mismo día: si la deuda cambió, el cliente vuelve a Deben", () => {
+  const D = "2026-12-23", fila = (k, env, pago) => [D, k, env, env ? "Raquel" : "", pago || "", "", ""];
+  const P = { ESTADO: [["enc"], fila(1, "16/12/2026"), fila(2, "16/12/2026"), fila(3, "16/12/2026", "23/12/2026")] };
+  const C = armarCuentas(P, arcaFalsa({})), s = (k, a) => [D, k, "CLIENTE " + k, "", 0, a];
+  C.arrastrarEstado(D, [s(1, 10250), s(2, 5000), s(3, 0)], "Raquel", { 1: 10000, 2: 5000, 3: 4000 });
+  igual(P.ESTADO[1][2], "", "cambió la deuda: tiene que volver a Deben");
+  igual(P.ESTADO[2][2], "16/12/2026", "no cambió: sigue en Enviados");
+  igual(P.ESTADO[3][4], "23/12/2026", "no se toca la marca de pago");
+  igual(P.ESTADO.length, 4);
 });
 
 console.log("Permisos de Google (lista fija)");
