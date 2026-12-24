@@ -45,6 +45,14 @@ prueba("cartel verde: la hora sale entera, con o sin punto final", () => {
   igual(titulo("¡Listo Ana! Entraste a las 14:05.", "Ana"), "Entrada marcada 14:05");
   igual(titulo("¡Listo Ana! Saliste a las 18:30", "Ana"), "Salida marcada 18:30");
 });
+prueba("hora corregida a mano sin el cero (9:33): Mis horas suma igual", () => {
+  const src = fs.readFileSync(path.join(raiz, "apps/horarios-google/Codigo.gs"), "utf8");
+  const filas = [["2026-12-23", "Ana", "17:12", "02:17", "", "", "", "", "", "", "", "7", "18:49-18:56"], ["2026-12-24", "Ana", "9:33", "10:14", "", "", "", "", "", "", "", "", ""]];
+  const hoja = { getLastRow: () => 3, getRange: () => ({ getDisplayValues: () => filas }) };
+  const f = new Function("Utilities", "LockService", "HOJA", src + "\nlibro = () => ({ getSheetByName: () => HOJA }); return { leerMarcas, horasSemana };")(Utilities, LockService, hoja);
+  const m = f.leerMarcas(); igual(m[1].entrada, "09:33");
+  igual(Math.round(f.horasSemana({ nombre: "Ana" }, new Date("2026-12-19T12:00:00-03:00"), m).total * 60), 538 + 41);
+});
 prueba("entrada a mano: de hoy, de ayer si cruzó la medianoche, nunca de hace más de 14 h", () => {
   const ahora = new Date("2026-12-19T18:00:00-03:00");
   const a = H.entradaManual("17:00", ahora); igual(a.fecha, "2026-12-19"); igual(a.hora, "17:00");

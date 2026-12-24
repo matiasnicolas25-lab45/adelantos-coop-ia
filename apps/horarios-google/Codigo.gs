@@ -591,6 +591,8 @@ function leerPersonal() {
     .filter(p => p.nombre);
 }
 
+/** Hora corregida a mano en la planilla: "9:33" → "09:33" (sin el cero, la app no podía sumar las horas). */
+function horaCero(t) { const m = String(t || "").trim().match(/^(\d{1,2}):(\d\d)/); return m ? ("0" + m[1]).slice(-2) + ":" + m[2] : String(t || "").trim(); }
 /** Las últimas 600 marcas (alcanza para varias semanas y es mucho más rápido que leer toda la hoja). */
 function leerMarcas() {
   const hoja = libro().getSheetByName("MARCAS"), ultima = hoja.getLastRow();
@@ -600,7 +602,7 @@ function leerMarcas() {
   const out = [];
   for (let i = 0; i < v.length; i++) {
     if (!v[i][1]) continue;
-    out.push({ fila: desdeFila + i, fecha: v[i][0], nombre: v[i][1], entrada: v[i][2], salida: v[i][3], pausas: String(v[i][12] || "") });
+    out.push({ fila: desdeFila + i, fecha: v[i][0], nombre: v[i][1], entrada: horaCero(v[i][2]), salida: horaCero(v[i][3]), pausas: String(v[i][12] || "") });
   }
   return out;
 }
@@ -732,7 +734,7 @@ function avisoDiario(prueba) {
   const ayer = fecha(new Date(Date.now() - 86400000));
   const olvidos = [], afuera = [], cargadas = [], pausas = [], entradasMano = [];
   for (let i = 1; i < v.length; i++) {
-    const [f, nombre, entrada, salida, , origen, , lugarIn, lugarOut] = v[i];
+    const [f, nombre, , , , origen, , lugarIn, lugarOut] = v[i], entrada = horaCero(v[i][2]), salida = horaCero(v[i][3]);
     if (!nombre) continue;
     if (!salida && esOlvido(f, entrada)) olvidos.push({ nombre, f, entrada });
     if (f === ayer && /\*/.test(v[i][12] || "")) pausas.push({ nombre, f, entrada, salida, detalle: v[i][12] });
