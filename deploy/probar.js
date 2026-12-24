@@ -67,7 +67,8 @@ prueba("Home Office y trámites: empieza, termina, y solo para los de la lista",
   const rango = (f, c) => ({ setValue(v) { cel(f, c, v); return this; }, setValues(v) { v.forEach((r, i) => r.forEach((x, j) => cel(f + i, c + j, x))); return this; }, setFormulaR1C1() { return this; }, setBackground() { return this; }, getDisplayValues: () => filas });
   const hoja = { getLastRow: () => filas.length + 1, getRange: rango };
   const f = new Function("Utilities", "LockService", "HOJA", src + "\nlibro = () => ({ getSheetByName: () => HOJA }); olvidarEstado = () => {}; donde = () => ({ texto: 'sin dato', coord: '' }); validar = n => ({ nombre: n, cel: '1' }); leerPersonal = () => [{ nombre: 'Raquel', activo: true, pin: '1', cel: '1' }]; return { marcar, calcularEstado, tareaDe };")(Utilities, LockService, hoja);
-  si(!f.marcar("Silvia", "1", "tramite", null, "comprar pan").ok, "no está en la lista");
+  si(!f.marcar("Silvia", "1", "casa", null, "adelantos").ok, "Silvia no tiene Home Office");
+  igual(f.calcularEstado().afuera.tramite.join(), "Raquel", "Trámites y compras: todos los activos"); igual(f.calcularEstado().afuera.casa.join(), "Matías,Belén,Romina");
   si(!f.marcar("Raquel", "1", "casa", null, "adelantos").ok, "Raquel no tiene Home Office");
   si(!f.marcar("Raquel", "1", "tramite", null, " ").ok, "falta qué va a hacer");
   igual(filas.length, 0);
@@ -80,6 +81,7 @@ prueba("Home Office y trámites: empieza, termina, y solo para los de la lista",
   si(f.marcar("Matías", "1", "casa", null, "adelantos").ok); si(f.marcar("Matías", "1", "out", null, null).ok, "pantalla vieja: Salí también la cierra"); igual(filas[1][5], "home office: adelantos");
   filas.push(["2026-12-24", "Ana", "09:00", "", "", "app"].concat(Array(7).fill("")));
   si(!f.marcar("Ana", "1", "termine", null, null).ok, "Terminé no cierra un turno del club");
+  si(f.marcar("Silvia", "1", "tramite", null, "comprar pan").ok, "Trámites y compras es para todos");
   igual(f.tareaDe("app").tipo, ""); igual(f.tareaDe("trámite: banco · olvido: salida cargada").que, "banco");
 });
 prueba("comprobantes: de quién es cada archivo por el nombre", () => {

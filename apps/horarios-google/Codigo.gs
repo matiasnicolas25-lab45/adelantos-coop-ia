@@ -27,10 +27,10 @@ const PESTANAS = {
   "Silvia": "silvia", "Yasmila": "yas", "Yoana": "yoa",
 };
 
-/** Quién ve los botones para marcar trabajo afuera del club (nombres como en PERSONAL). */
+/** Quién ve los botones para marcar trabajo afuera del club (nombres como en PERSONAL; "todos" = todos los activos). */
 const AFUERA = {
   casa: ["Matías", "Belén", "Romina"],
-  tramite: ["Matías", "Belén", "Romina", "Raquel", "Laura", "Luis", "Natalia"],
+  tramite: "todos",
 };
 /** Cómo empieza "Origen" en MARCAS para cada tipo: "home office: adelantos", "trámite: compra en la verdulería". */
 const ORIGEN_AFUERA = { casa: "home office", tramite: "trámite" };
@@ -158,7 +158,7 @@ function calcularEstado() {
   const abiertos = {};
   for (const m of leerMarcas()) if (!m.salida) abiertos[m.nombre] = { fecha: m.fecha, entrada: m.entrada, pausa: pausaAbierta(m.pausas), tarea: m.tarea.tipo, que: m.tarea.que };
   const olvidos = Object.keys(abiertos).filter(n => esOlvido(abiertos[n].fecha, abiertos[n].entrada));
-  return { personas, sinPin, sinCel, abiertos, olvidos, afuera: AFUERA, ahora: hora(new Date()), hoy: fecha(new Date()) };
+  return { personas, sinPin, sinCel, abiertos, olvidos, afuera: { casa: AFUERA.casa, tramite: AFUERA.tramite === "todos" ? personas : AFUERA.tramite }, ahora: hora(new Date()), hoy: fecha(new Date()) };
 }
 
 /** Marca entrada ("in"), salida ("out") o una salida olvidada ("olvido", con `horaOlvido` = "HH:MM").
@@ -208,7 +208,7 @@ function marcar(nombre, pin, tipo, pos, horaOlvido, cel) {
     }
     // Home Office o trámite: no se mira la ubicación; queda en "Origen" qué fue a hacer. Solo para los de la lista AFUERA.
     if (tipo === "casa" || tipo === "tramite") {
-      if (AFUERA[tipo].indexOf(p.nombre) < 0) return { ok: false, texto: p.nombre + ", ese botón no está habilitado para vos." };
+      if (AFUERA[tipo] !== "todos" && AFUERA[tipo].indexOf(p.nombre) < 0) return { ok: false, texto: p.nombre + ", ese botón no está habilitado para vos." };
       if (abierta) return { ok: false, texto: p.nombre + ", ya tenés una marca abierta desde las " + abierta.entrada + ". Cerrala primero." };
       const que = String(horaOlvido || "").replace(/[·\s]+/g, " ").trim().slice(0, 100);
       if (que.length < 3) return { ok: false, texto: "Escribí en pocas palabras qué vas a hacer." };
