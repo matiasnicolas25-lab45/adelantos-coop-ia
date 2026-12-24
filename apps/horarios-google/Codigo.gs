@@ -27,6 +27,19 @@ const PESTANAS = {
   "Silvia": "silvia", "Yasmila": "yas", "Yoana": "yoa",
 };
 
+/** Quién ve los botones para marcar trabajo afuera del club (nombres como en PERSONAL). */
+const AFUERA = {
+  casa: ["Matías", "Belén", "Romina"],
+  tramite: ["Matías", "Belén", "Romina", "Raquel", "Laura", "Luis", "Natalia"],
+};
+/** Cómo empieza "Origen" en MARCAS para cada tipo: "home office: adelantos", "trámite: compra en la verdulería". */
+const ORIGEN_AFUERA = { casa: "home office", tramite: "trámite" };
+/** Lee "Origen": {tipo: "casa" | "tramite" | "", que}. */
+function tareaDe(origen) {
+  const m = /^(home office|trámite): ([^·]*)/.exec(String(origen || ""));
+  return m ? { tipo: m[1] === "trámite" ? "tramite" : "casa", que: m[2].trim() } : { tipo: "", que: "" };
+}
+
 const PERSONAL_INICIAL = [
   ["Alejandra", 8807], ["Ana Julia", 9069], ["Belén", 9243], ["Braian", 8894], ["Franco", 8894],
   ["Julia", 9941], ["Laura", 9941], ["Leticia", 7499], ["Luis", 9330], ["Luna", 8894],
@@ -143,9 +156,9 @@ function calcularEstado() {
   const personas = activos.map(p => p.nombre), sinPin = activos.filter(p => !p.pin).map(p => p.nombre);
   const sinCel = activos.filter(p => !p.cel).map(p => p.nombre);
   const abiertos = {};
-  for (const m of leerMarcas()) if (!m.salida) abiertos[m.nombre] = { fecha: m.fecha, entrada: m.entrada, pausa: pausaAbierta(m.pausas) };
+  for (const m of leerMarcas()) if (!m.salida) abiertos[m.nombre] = { fecha: m.fecha, entrada: m.entrada, pausa: pausaAbierta(m.pausas), tarea: m.tarea.tipo, que: m.tarea.que };
   const olvidos = Object.keys(abiertos).filter(n => esOlvido(abiertos[n].fecha, abiertos[n].entrada));
-  return { personas, sinPin, sinCel, abiertos, olvidos, ahora: hora(new Date()), hoy: fecha(new Date()) };
+  return { personas, sinPin, sinCel, abiertos, olvidos, afuera: AFUERA, ahora: hora(new Date()), hoy: fecha(new Date()) };
 }
 
 /** Marca entrada ("in"), salida ("out") o una salida olvidada ("olvido", con `horaOlvido` = "HH:MM").
@@ -193,6 +206,18 @@ function marcar(nombre, pin, tipo, pos, horaOlvido, cel) {
       hoja.getRange(fila, 10).setValue(lugar.coord);
       return { ok: true, texto: "¡Listo " + p.nombre + "! Entraste a las " + hora(ahora) + "." + lugar.aviso + nuevoPin(p) };
     }
+    // Home Office o trámite: no se mira la ubicación; queda en "Origen" qué fue a hacer. Solo para los de la lista AFUERA.
+    if (tipo === "casa" || tipo === "tramite") {
+      if (AFUERA[tipo].indexOf(p.nombre) < 0) return { ok: false, texto: p.nombre + ", ese botón no está habilitado para vos." };
+      if (abierta) return { ok: false, texto: p.nombre + ", ya tenés una marca abierta desde las " + abierta.entrada + ". Cerrala primero." };
+      const que = String(horaOlvido || "").replace(/[·\s]+/g, " ").trim().slice(0, 100);
+      if (que.length < 3) return { ok: false, texto: "Escribí en pocas palabras qué vas a hacer." };
+      const fila = hoja.getLastRow() + 1;
+      hoja.getRange(fila, 1, 1, 4).setValues([["'" + fecha(ahora), p.nombre, "'" + hora(ahora), ""]]);
+      hoja.getRange(fila, 5).setFormulaR1C1(FORMULA_HORAS);
+      hoja.getRange(fila, 6, 1, 2).setValues([[ORIGEN_AFUERA[tipo] + ": " + que, ahora]]);
+      return { ok: true, texto: "¡Listo " + p.nombre + "! Empezaste a las " + hora(ahora) + ". Cuando termines, volvé a la app y tocá Terminé." + nuevoPin(p) };
+    }
     if (!abierta) return { ok: false, texto: p.nombre + ", no tenés una entrada abierta. Marcá la entrada primero." };
     if (tipo === "pausa" || tipo === "vuelvo") {
       if (esOlvido(abierta.fecha, abierta.entrada)) return { ok: false, texto: "Primero cargá la salida del " + abierta.fecha.slice(8) + "/" + abierta.fecha.slice(5, 7) + "." };
@@ -207,12 +232,18 @@ function marcar(nombre, pin, tipo, pos, horaOlvido, cel) {
       escribirPausas(hoja, abierta.fila, txt, false);
       return { ok: true, texto: "¡Listo " + p.nombre + "! Volviste a las " + hora(ahora) + ". Pausa de " + Math.round(duracion(ab, hora(ahora)) * 60) + " min." };
     }
+    if (tipo === "termine" || (tipo === "out" && abierta.tarea.tipo)) {
+      if (!abierta.tarea.tipo) return { ok: false, texto: p.nombre + ", estás adentro del club desde las " + abierta.entrada + ". Tocá Salí." };
+      if (esOlvido(abierta.fecha, abierta.entrada)) return { ok: false, texto: "Primero cargá la salida del " + abierta.fecha.slice(8) + "/" + abierta.fecha.slice(5, 7) + "." };
+      hoja.getRange(abierta.fila, 4).setValue("'" + hora(ahora));
+      return { ok: true, texto: "¡Listo " + p.nombre + "! Terminaste a las " + hora(ahora) + ". Las horas ya se sumaron a tu semana." };
+    }
     if (tipo === "olvido") {
       const mal = horaMal(abierta, horaOlvido, ahora);
       if (mal) return { ok: false, texto: mal };
       cerrarPausaAlSalir(hoja, abierta, horaOlvido);
       hoja.getRange(abierta.fila, 4).setValue("'" + horaOlvido).setBackground("#fff2cc");
-      hoja.getRange(abierta.fila, 6).setValue("olvido: salida cargada por el socio el " + Utilities.formatDate(ahora, ZONA, "dd/MM HH:mm")).setBackground("#fff2cc");
+      hoja.getRange(abierta.fila, 6).setValue((abierta.tarea.tipo ? abierta.origen + " · " : "") + "olvido: salida cargada por el socio el " + Utilities.formatDate(ahora, ZONA, "dd/MM HH:mm")).setBackground("#fff2cc");
       return { ok: true, texto: "¡Listo " + p.nombre + "! Quedó tu salida a las " + horaOlvido + ". Matías la va a revisar." };
     }
     // Fuera del club: no se toma la hora del momento, el socio pone la hora en que salió (nunca más tarde que ahora).
@@ -602,7 +633,7 @@ function leerMarcas() {
   const out = [];
   for (let i = 0; i < v.length; i++) {
     if (!v[i][1]) continue;
-    out.push({ fila: desdeFila + i, fecha: v[i][0], nombre: v[i][1], entrada: horaCero(v[i][2]), salida: horaCero(v[i][3]), pausas: String(v[i][12] || "") });
+    out.push({ fila: desdeFila + i, fecha: v[i][0], nombre: v[i][1], entrada: horaCero(v[i][2]), salida: horaCero(v[i][3]), pausas: String(v[i][12] || ""), origen: v[i][5], tarea: tareaDe(v[i][5]) });
   }
   return out;
 }
@@ -740,7 +771,7 @@ function avisoDiario(prueba) {
     if (f === ayer && /\*/.test(v[i][12] || "")) pausas.push({ nombre, f, entrada, salida, detalle: v[i][12] });
     if (f === ayer && !/^(afuera|sin ubicación)/.test(origen) && (/^NO/.test(lugarIn) || /^NO/.test(lugarOut))) afuera.push({ nombre, f, entrada, salida, lugar: /^NO/.test(lugarIn) ? lugarIn : lugarOut });
     if (/^entrada a mano/.test(origen) && origen.indexOf(Utilities.formatDate(new Date(Date.now() - 86400000), ZONA, "dd/MM")) >= 0) entradasMano.push({ nombre, f, entrada, salida });
-    if (/^(olvido|afuera|sin ubicación)/.test(origen) && origen.indexOf(Utilities.formatDate(new Date(Date.now() - 86400000), ZONA, "dd/MM")) >= 0) cargadas.push({ nombre, f, entrada, salida, afuera: /^afuera/.test(origen), sinUbic: /^sin ubicación/.test(origen), lugar: lugarOut });
+    if (/^(olvido|afuera|sin ubicación)|· olvido:/.test(origen) && origen.indexOf(Utilities.formatDate(new Date(Date.now() - 86400000), ZONA, "dd/MM")) >= 0) cargadas.push({ nombre, f, entrada, salida, afuera: /^afuera/.test(origen), sinUbic: /^sin ubicación/.test(origen), lugar: lugarOut });
   }
   if (!olvidos.length && !afuera.length && !cargadas.length && !pausas.length && !entradasMano.length && !prueba) return;
   const dia = f => f.slice(8) + "/" + f.slice(5, 7);
@@ -1142,6 +1173,11 @@ const PANTALLA = `<!DOCTYPE html>
   .navidad .person.inside .av { position: relative; }
   .navidad .person.inside .av::before { content: ""; position: absolute; left: -5px; top: -15px; width: 38px; height: 28px; transform: rotate(-12deg); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 30'%3E%3Cpath d='M6 22C8 9 18 2 27 5c6 2 9 7 8 14-3-5-6-6-8-5 2 3 3 6 3 9z' fill='%23b8342b'/%3E%3Cpath d='M27 14c-3-3-7-4-10-3 4 1 8 5 9 11h4c0-3-1-6-3-8z' fill='%238f251e'/%3E%3Crect x='3' y='20' width='30' height='8' rx='4' fill='%23fff' stroke='%23d9d3c6'/%3E%3Ccircle cx='35' cy='20' r='4' fill='%23fff' stroke='%23d9d3c6'/%3E%3C/svg%3E") center/contain no-repeat; }
   @media (prefers-reduced-motion: reduce) { .navidad .nv-luz { animation: none; } }
+  /* Home Office y Trámites y compras: marcar cuando se trabaja afuera del club */
+  .fila-af { display: grid; grid-auto-flow: column; grid-auto-columns: auto; gap: 8px; }
+  .fila-af[hidden] { display: none; }
+  .solo.b-af { background: transparent; color: var(--info); border: 2px solid var(--info); font-size: 15px; padding: 12px 4px; white-space: nowrap; }
+  #queHago { width: 100%; box-sizing: border-box; font: inherit; font-size: 17px; text-align: left; letter-spacing: 0; padding: 14px; border-radius: 14px; border: 2px solid var(--info); background: transparent; color: inherit; }
 </style>
 </head>
 <body>
@@ -1268,11 +1304,13 @@ function cargar() {
   })
     .withFailureHandler(function (err) { $("hint").hidden = false; $("hint").textContent = "No se pudo cargar: " + errTxt(err); }).estado();
 }
+/* Trabajo afuera del club: "casa" o "tramite" (el servidor dice quién ve cada botón, en estado.afuera). */
+var TAREAS = { casa: "🏠 Home Office", tramite: "🛒 Trámites y compras" };
 function tarjeta(n) {
   var a = estado.abiertos[n], olv = olvidada(a);
   var b = el("button", { type: "button", className: "person" + (olv ? " olvido" : a && a.pausa ? " inside pausa" : a ? " inside" : "") },
     el("span", { className: "av", textContent: iniciales(n) }),
-    el("span", {}, el("b", { textContent: n }), el("small", { textContent: olv ? "⚠ Falta marcar la salida" : a && a.pausa ? "En pausa desde las " + a.pausa : a ? "Adentro hace " + lleva(a) : "Afuera" })));
+    el("span", {}, el("b", { textContent: n }), el("small", { textContent: olv ? "⚠ Falta marcar la salida" : a && a.pausa ? "En pausa desde las " + a.pausa : a && a.tarea ? TAREAS[a.tarea] + " hace " + lleva(a) : a ? "Adentro hace " + lleva(a) : "Afuera" })));
   b.onclick = function () { abrir(n); };
   return b;
 }
@@ -1389,7 +1427,7 @@ function campoHora(id) {
 }
 /* "¡Listo Ana! Entraste a las 14:05" → "Entrada marcada 14:05" (lo mismo para la salida). */
 function tituloMarca(t, n) {
-  return t.replace("¡Listo " + n + "! ", "").replace(/^Entraste a las /, "Entrada marcada ").replace(/^Saliste a las /, "Salida marcada ").replace(/^Quedó tu salida a las /, "Salida marcada ").replace(/[.]$/, "");
+  return t.replace("¡Listo " + n + "! ", "").replace(/^Entraste a las /, "Entrada marcada ").replace(/^Saliste a las /, "Salida marcada ").replace(/^Quedó tu salida a las /, "Salida marcada ").replace(/^Empezaste a las /, "Empezaste ").replace(/^Terminaste a las /, "Terminaste ").replace(/[.]$/, "");
 }
 function horaOk(v) { return /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(v); }
 
@@ -1413,7 +1451,7 @@ function abrir(n) {
   function pinOk() { if (pin.length !== 4) { mostrar("Poné tus 4 números.", true); return false; } return true; }
   var hint = el("p", { className: "hint", textContent: nuevo
     ? "Primera vez: elegí 4 números que te acuerdes. Ese va a ser tu PIN."
-    : a && a.pausa ? "Estás en pausa desde las " + a.pausa + ". Poné tu PIN y tocá Vuelvo." : a ? "Entraste a las " + a.entrada + ". Poné tu PIN y tocá Salí." : "Poné tu PIN y tocá Entré." });
+    : a && a.pausa ? "Estás en pausa desde las " + a.pausa + ". Poné tu PIN y tocá Vuelvo." : a && a.tarea ? TAREAS[a.tarea] + " desde las " + a.entrada + (a.que ? ": " + a.que : "") + ". Cuando termines, poné tu PIN y tocá Terminé." : a ? "Entraste a las " + a.entrada + ". Poné tu PIN y tocá Salí." : "Poné tu PIN y tocá Entré." });
 
   var acciones;
   if (olv) {
@@ -1509,7 +1547,44 @@ function abrir(n) {
       });
     };
     horaEnt.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); horaEnt.blur(); guardarEnt.click(); } });
-    acciones = el("div", { style: "display:grid;gap:14px" }, el("div", { className: "big" }, bin, bout), bpausa, cajaAfuera, bolvEnt, cajaEnt);
+    // Home Office / Trámites y compras: no pide ubicación, pide qué va a hacer. Al terminar, un solo botón: Terminé.
+    var marcarTarea = function (tipo, texto, btn) {
+      if (!pinOk()) return;
+      var numero = cel.value.replace(/[^0-9]/g, "");
+      if (pideCel && numero.length !== 10) { mostrar("Primero poné tu celular y tocá Guardar celular.", true); return; }
+      btn.disabled = true; mostrar("Guardando…", false);
+      google.script.run.withSuccessHandler(function (r) {
+        if (!r.ok) { msg.hidden = true; fallo(r.texto); btn.disabled = false; return; }
+        var partes = r.texto.split(". ");
+        exito(tituloMarca(partes[0], n), partes.slice(1).join(". "), n);
+      }).withFailureHandler(function (err) { msg.hidden = true; fallo(errTxt(err)); btn.disabled = false; }).marcar(n, pin, tipo, null, texto, pideCel ? numero : "");
+    };
+    var filaAf = el("div", { className: "fila-af", hidden: true }), tareaElegida = "";
+    var queHago = el("input", { type: "text", id: "queHago", maxLength: 100, autocomplete: "off", enterKeyHint: "done" });
+    var empezar = el("button", { type: "button", className: "solo b-in", textContent: "Empezar" });
+    var cajaAf = el("div", { style: "display:grid;gap:10px", hidden: true }, el("label", { className: "hint", htmlFor: "queHago", textContent: "¿Qué vas a hacer?" }), queHago, empezar);
+    empezar.onclick = function () {
+      if (queHago.value.trim().length < 3) { mostrar("Escribí en pocas palabras qué vas a hacer.", true); queHago.focus(); return; }
+      marcarTarea(tareaElegida, queHago.value.trim(), empezar);
+    };
+    queHago.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); queHago.blur(); } });
+    if (!a) ["casa", "tramite"].forEach(function (t) {
+      if (((estado.afuera || {})[t] || []).indexOf(n) < 0) return;
+      var b = el("button", { type: "button", className: "solo b-af", textContent: TAREAS[t] });
+      b.onclick = function () {
+        if (tareaElegida === t && !cajaAf.hidden) { cajaAf.hidden = true; return; }
+        tareaElegida = t; cajaAf.hidden = false;
+        queHago.placeholder = t === "casa" ? "Ej: adelantos" : "Ej: compra en la verdulería";
+        empezar.textContent = "Empezar " + (t === "casa" ? "Home Office" : "trámite o compra"); queHago.focus();
+      };
+      filaAf.append(b); filaAf.hidden = false;
+    });
+    acciones = el("div", { style: "display:grid;gap:14px" }, el("div", { className: "big" }, bin, bout), filaAf, cajaAf, bpausa, cajaAfuera, bolvEnt, cajaEnt);
+    if (a && a.tarea) {
+      var termine = el("button", { type: "button", className: "solo b-out", textContent: "Terminé" });
+      termine.onclick = function () { marcarTarea("termine", null, termine); };
+      acciones = termine;
+    }
     var cajaCel = el("div", { style: "display:grid;gap:10px" },
       el("label", { className: "hint", htmlFor: "cel", textContent: "Primero poné tu PIN y tu celular (una sola vez), para avisarte por WhatsApp si te olvidás de marcar:" }), cel, guardarCel);
     if (pideCel) acciones = el("div", { style: "display:grid;gap:14px" }, cajaCel, acciones);

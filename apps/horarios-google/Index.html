@@ -203,6 +203,11 @@
   .navidad .person.inside .av { position: relative; }
   .navidad .person.inside .av::before { content: ""; position: absolute; left: -5px; top: -15px; width: 38px; height: 28px; transform: rotate(-12deg); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 30'%3E%3Cpath d='M6 22C8 9 18 2 27 5c6 2 9 7 8 14-3-5-6-6-8-5 2 3 3 6 3 9z' fill='%23b8342b'/%3E%3Cpath d='M27 14c-3-3-7-4-10-3 4 1 8 5 9 11h4c0-3-1-6-3-8z' fill='%238f251e'/%3E%3Crect x='3' y='20' width='30' height='8' rx='4' fill='%23fff' stroke='%23d9d3c6'/%3E%3Ccircle cx='35' cy='20' r='4' fill='%23fff' stroke='%23d9d3c6'/%3E%3C/svg%3E") center/contain no-repeat; }
   @media (prefers-reduced-motion: reduce) { .navidad .nv-luz { animation: none; } }
+  /* Home Office y Trámites y compras: marcar cuando se trabaja afuera del club */
+  .fila-af { display: grid; grid-auto-flow: column; grid-auto-columns: auto; gap: 8px; }
+  .fila-af[hidden] { display: none; }
+  .solo.b-af { background: transparent; color: var(--info); border: 2px solid var(--info); font-size: 15px; padding: 12px 4px; white-space: nowrap; }
+  #queHago { width: 100%; box-sizing: border-box; font: inherit; font-size: 17px; text-align: left; letter-spacing: 0; padding: 14px; border-radius: 14px; border: 2px solid var(--info); background: transparent; color: inherit; }
 </style>
 </head>
 <body>
@@ -329,11 +334,13 @@ function cargar() {
   })
     .withFailureHandler(function (err) { $("hint").hidden = false; $("hint").textContent = "No se pudo cargar: " + errTxt(err); }).estado();
 }
+/* Trabajo afuera del club: "casa" o "tramite" (el servidor dice quién ve cada botón, en estado.afuera). */
+var TAREAS = { casa: "🏠 Home Office", tramite: "🛒 Trámites y compras" };
 function tarjeta(n) {
   var a = estado.abiertos[n], olv = olvidada(a);
   var b = el("button", { type: "button", className: "person" + (olv ? " olvido" : a && a.pausa ? " inside pausa" : a ? " inside" : "") },
     el("span", { className: "av", textContent: iniciales(n) }),
-    el("span", {}, el("b", { textContent: n }), el("small", { textContent: olv ? "⚠ Falta marcar la salida" : a && a.pausa ? "En pausa desde las " + a.pausa : a ? "Adentro hace " + lleva(a) : "Afuera" })));
+    el("span", {}, el("b", { textContent: n }), el("small", { textContent: olv ? "⚠ Falta marcar la salida" : a && a.pausa ? "En pausa desde las " + a.pausa : a && a.tarea ? TAREAS[a.tarea] + " hace " + lleva(a) : a ? "Adentro hace " + lleva(a) : "Afuera" })));
   b.onclick = function () { abrir(n); };
   return b;
 }
@@ -450,7 +457,7 @@ function campoHora(id) {
 }
 /* "¡Listo Ana! Entraste a las 14:05" → "Entrada marcada 14:05" (lo mismo para la salida). */
 function tituloMarca(t, n) {
-  return t.replace("¡Listo " + n + "! ", "").replace(/^Entraste a las /, "Entrada marcada ").replace(/^Saliste a las /, "Salida marcada ").replace(/^Quedó tu salida a las /, "Salida marcada ").replace(/[.]$/, "");
+  return t.replace("¡Listo " + n + "! ", "").replace(/^Entraste a las /, "Entrada marcada ").replace(/^Saliste a las /, "Salida marcada ").replace(/^Quedó tu salida a las /, "Salida marcada ").replace(/^Empezaste a las /, "Empezaste ").replace(/^Terminaste a las /, "Terminaste ").replace(/[.]$/, "");
 }
 function horaOk(v) { return /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(v); }
 
@@ -474,7 +481,7 @@ function abrir(n) {
   function pinOk() { if (pin.length !== 4) { mostrar("Poné tus 4 números.", true); return false; } return true; }
   var hint = el("p", { className: "hint", textContent: nuevo
     ? "Primera vez: elegí 4 números que te acuerdes. Ese va a ser tu PIN."
-    : a && a.pausa ? "Estás en pausa desde las " + a.pausa + ". Poné tu PIN y tocá Vuelvo." : a ? "Entraste a las " + a.entrada + ". Poné tu PIN y tocá Salí." : "Poné tu PIN y tocá Entré." });
+    : a && a.pausa ? "Estás en pausa desde las " + a.pausa + ". Poné tu PIN y tocá Vuelvo." : a && a.tarea ? TAREAS[a.tarea] + " desde las " + a.entrada + (a.que ? ": " + a.que : "") + ". Cuando termines, poné tu PIN y tocá Terminé." : a ? "Entraste a las " + a.entrada + ". Poné tu PIN y tocá Salí." : "Poné tu PIN y tocá Entré." });
 
   var acciones;
   if (olv) {
@@ -570,7 +577,44 @@ function abrir(n) {
       });
     };
     horaEnt.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); horaEnt.blur(); guardarEnt.click(); } });
-    acciones = el("div", { style: "display:grid;gap:14px" }, el("div", { className: "big" }, bin, bout), bpausa, cajaAfuera, bolvEnt, cajaEnt);
+    // Home Office / Trámites y compras: no pide ubicación, pide qué va a hacer. Al terminar, un solo botón: Terminé.
+    var marcarTarea = function (tipo, texto, btn) {
+      if (!pinOk()) return;
+      var numero = cel.value.replace(/[^0-9]/g, "");
+      if (pideCel && numero.length !== 10) { mostrar("Primero poné tu celular y tocá Guardar celular.", true); return; }
+      btn.disabled = true; mostrar("Guardando…", false);
+      google.script.run.withSuccessHandler(function (r) {
+        if (!r.ok) { msg.hidden = true; fallo(r.texto); btn.disabled = false; return; }
+        var partes = r.texto.split(". ");
+        exito(tituloMarca(partes[0], n), partes.slice(1).join(". "), n);
+      }).withFailureHandler(function (err) { msg.hidden = true; fallo(errTxt(err)); btn.disabled = false; }).marcar(n, pin, tipo, null, texto, pideCel ? numero : "");
+    };
+    var filaAf = el("div", { className: "fila-af", hidden: true }), tareaElegida = "";
+    var queHago = el("input", { type: "text", id: "queHago", maxLength: 100, autocomplete: "off", enterKeyHint: "done" });
+    var empezar = el("button", { type: "button", className: "solo b-in", textContent: "Empezar" });
+    var cajaAf = el("div", { style: "display:grid;gap:10px", hidden: true }, el("label", { className: "hint", htmlFor: "queHago", textContent: "¿Qué vas a hacer?" }), queHago, empezar);
+    empezar.onclick = function () {
+      if (queHago.value.trim().length < 3) { mostrar("Escribí en pocas palabras qué vas a hacer.", true); queHago.focus(); return; }
+      marcarTarea(tareaElegida, queHago.value.trim(), empezar);
+    };
+    queHago.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); queHago.blur(); } });
+    if (!a) ["casa", "tramite"].forEach(function (t) {
+      if (((estado.afuera || {})[t] || []).indexOf(n) < 0) return;
+      var b = el("button", { type: "button", className: "solo b-af", textContent: TAREAS[t] });
+      b.onclick = function () {
+        if (tareaElegida === t && !cajaAf.hidden) { cajaAf.hidden = true; return; }
+        tareaElegida = t; cajaAf.hidden = false;
+        queHago.placeholder = t === "casa" ? "Ej: adelantos" : "Ej: compra en la verdulería";
+        empezar.textContent = "Empezar " + (t === "casa" ? "Home Office" : "trámite o compra"); queHago.focus();
+      };
+      filaAf.append(b); filaAf.hidden = false;
+    });
+    acciones = el("div", { style: "display:grid;gap:14px" }, el("div", { className: "big" }, bin, bout), filaAf, cajaAf, bpausa, cajaAfuera, bolvEnt, cajaEnt);
+    if (a && a.tarea) {
+      var termine = el("button", { type: "button", className: "solo b-out", textContent: "Terminé" });
+      termine.onclick = function () { marcarTarea("termine", null, termine); };
+      acciones = termine;
+    }
     var cajaCel = el("div", { style: "display:grid;gap:10px" },
       el("label", { className: "hint", htmlFor: "cel", textContent: "Primero poné tu PIN y tu celular (una sola vez), para avisarte por WhatsApp si te olvidás de marcar:" }), cel, guardarCel);
     if (pideCel) acciones = el("div", { style: "display:grid;gap:14px" }, cajaCel, acciones);

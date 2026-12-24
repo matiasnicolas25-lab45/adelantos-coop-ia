@@ -61,6 +61,27 @@ prueba("entrada a mano: de hoy, de ayer si cruzó la medianoche, nunca de hace m
   si(H.entradaManual("03:00", ahora).error, "más de 14 h: error");
   si(H.entradaManual("1700", ahora).error, "formato malo: error");
 });
+prueba("Home Office y trámites: empieza, termina, y solo para los de la lista", () => {
+  const src = fs.readFileSync(path.join(raiz, "apps/horarios-google/Codigo.gs"), "utf8"), filas = [];
+  const cel = (f, c, v) => { while (filas.length < f - 1) filas.push(Array(13).fill("")); filas[f - 2][c - 1] = String(v).replace(/^'/, ""); };
+  const rango = (f, c) => ({ setValue(v) { cel(f, c, v); return this; }, setValues(v) { v.forEach((r, i) => r.forEach((x, j) => cel(f + i, c + j, x))); return this; }, setFormulaR1C1() { return this; }, setBackground() { return this; }, getDisplayValues: () => filas });
+  const hoja = { getLastRow: () => filas.length + 1, getRange: rango };
+  const f = new Function("Utilities", "LockService", "HOJA", src + "\nlibro = () => ({ getSheetByName: () => HOJA }); olvidarEstado = () => {}; donde = () => ({ texto: 'sin dato', coord: '' }); validar = n => ({ nombre: n, cel: '1' }); leerPersonal = () => [{ nombre: 'Raquel', activo: true, pin: '1', cel: '1' }]; return { marcar, calcularEstado, tareaDe };")(Utilities, LockService, hoja);
+  si(!f.marcar("Silvia", "1", "tramite", null, "comprar pan").ok, "no está en la lista");
+  si(!f.marcar("Raquel", "1", "casa", null, "adelantos").ok, "Raquel no tiene Home Office");
+  si(!f.marcar("Raquel", "1", "tramite", null, " ").ok, "falta qué va a hacer");
+  igual(filas.length, 0);
+  si(f.marcar("Raquel", "1", "tramite", null, "compra en la verdulería").ok);
+  igual(filas[0][5], "trámite: compra en la verdulería");
+  const e = f.calcularEstado(); igual(e.abiertos.Raquel.tarea, "tramite"); igual(e.abiertos.Raquel.que, "compra en la verdulería");
+  si(!f.marcar("Raquel", "1", "casa", null, "x").ok); si(!f.marcar("Raquel", "1", "tramite", null, "otra cosa").ok, "ya hay una abierta");
+  si(f.marcar("Raquel", "1", "termine", null, null).ok); si(/^\d\d:\d\d$/.test(filas[0][3])); igual(filas[0][5], "trámite: compra en la verdulería");
+  si(!f.marcar("Raquel", "1", "termine", null, null).ok, "ya no hay nada abierto");
+  si(f.marcar("Matías", "1", "casa", null, "adelantos").ok); si(f.marcar("Matías", "1", "out", null, null).ok, "pantalla vieja: Salí también la cierra"); igual(filas[1][5], "home office: adelantos");
+  filas.push(["2026-12-24", "Ana", "09:00", "", "", "app"].concat(Array(7).fill("")));
+  si(!f.marcar("Ana", "1", "termine", null, null).ok, "Terminé no cierra un turno del club");
+  igual(f.tareaDe("app").tipo, ""); igual(f.tareaDe("trámite: banco · olvido: salida cargada").que, "banco");
+});
 prueba("comprobantes: de quién es cada archivo por el nombre", () => {
   const N = ["Alejandra", "Ana Julia", "Julia", "Luis", "Matías", "Mónica", "Luna"];
   igual(H.socioDelArchivo("ALEJANDRA 05-12.pdf", N), "Alejandra");

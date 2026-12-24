@@ -38,6 +38,9 @@ Planilla: "Horarios La Caleta" en la carpeta "La Caleta — Sistema" de Drive
   carga la hora; queda en amarillo con Origen "olvido: ..." para revisar.
   El punto del club y el radio (150 m) están en la hoja **CONFIG**; para afinarlo, copiar ahí la ubicación de
   una marca hecha en el club.
+- **Home Office / Trámites y compras**: botones para marcar trabajo afuera del club, sin ubicación. Quién los ve
+  está en `AFUERA` (Codigo.gs). El socio escribe qué va a hacer y al final toca Terminé. En Origen queda
+  "home office: ..." o "trámite: ...". Si sale a comprar en medio del turno del club no toca nada.
 - **FERIADOS**: fecha (AAAA-MM-DD), motivo y por cuánto se multiplica la hora.
 
 ## Página lacaleta.ycr.com.ar/app (WordPress)
